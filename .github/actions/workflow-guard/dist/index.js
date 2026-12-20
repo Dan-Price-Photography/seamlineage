@@ -7502,8 +7502,17 @@ var require_rules = __commonJS({
       if (!permissions || typeof permissions !== "object") return [];
       return Object.entries(permissions).filter(([, level]) => typeof level === "string" && normalize(level) === "write").map(([scope]) => ({ scope: scope.toLowerCase(), path: [...base, scope] }));
     }
+    var APP_DEPLOY_WORKFLOW = "Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml";
+    function callsAppDeploy(job) {
+      if (!isCallJob(job)) return false;
+      const uses = job.uses.trim();
+      const prefix = `${APP_DEPLOY_WORKFLOW}@`;
+      if (!uses.startsWith(prefix)) return false;
+      const ref = uses.slice(prefix.length);
+      return ref === "main" || /^[0-9a-f]{40}$/i.test(ref);
+    }
     function defaultAllowsWrite(scope, id, job) {
-      if (scope === "id-token") return hasEnvironment(job);
+      if (scope === "id-token") return hasEnvironment(job) || callsAppDeploy(job);
       if (scope === "checks") return id === "verdict";
       if (scope === "pull-requests") return id === "protected-paths";
       return false;
@@ -7514,7 +7523,7 @@ var require_rules = __commonJS({
         if (isLocalCall(job)) continue;
         for (const { scope, path: path2 } of writeScopes(data, id, job)) {
           if (defaultAllowsWrite(scope, id, job)) continue;
-          const why = scope === "id-token" ? "id-token: write is allowed only on a job with an environment" : scope === "write-all" ? "write-all grants every scope" : "not in the allow-list";
+          const why = scope === "id-token" ? "id-token: write is allowed only on a job with an environment, or one calling the shared app-deploy workflow at main or a commit SHA" : scope === "write-all" ? "write-all grants every scope" : "not in the allow-list";
           out.push({ rule: RULES.writePermission, job: id, detail: scope, path: path2, message: `job '${id}' gets ${scope}: write (${why})` });
         }
       }
@@ -7651,7 +7660,8 @@ var require_rules = __commonJS({
       expressionsIn,
       secretsIn,
       isSelfHosted,
-      pinProblem
+      pinProblem,
+      callsAppDeploy
     };
   }
 });
@@ -7793,8 +7803,11 @@ var require_report = __commonJS({
       );
       return out.join("\n");
     }
-    function cell(s) {
-      return String(s).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+    function text(s) {
+      return String(s).replace(/[\\!-/:-@[\]-`{-~]/g, "\\$&").replace(/\r?\n/g, " ");
+    }
+    function code(s) {
+      return `<code>${text(s)}</code>`;
     }
     function summary2({ failing, allowed, unused, errors }, fileCount) {
       const out = ["## workflow-guard", ""];
@@ -7803,27 +7816,27 @@ var require_report = __commonJS({
       out.push("");
       if (errors.length > 0) {
         out.push("### Errors", "");
-        for (const e of errors) out.push(`- ${e.file ? `\`${e.file}:${e.line || 1}\` ` : ""}${cell(e.message)}`);
+        for (const e of errors) out.push(`- ${e.file ? `${code(`${e.file}:${e.line || 1}`)} ` : ""}${text(e.message)}`);
         out.push("");
       }
       if (failing.length > 0) {
         out.push("### Violations", "", "| File:line | Job | Rule | Detail | Why |", "|---|---|---|---|---|");
-        for (const v of failing) out.push(`| \`${cell(v.file)}:${v.line}\` | \`${cell(v.job)}\` | \`${v.rule}\` | \`${cell(v.detail)}\` | ${cell(v.message)} |`);
+        for (const v of failing) out.push(`| ${code(`${v.file}:${v.line}`)} | ${code(v.job)} | \`${v.rule}\` | ${code(v.detail)} | ${text(v.message)} |`);
         out.push("");
       }
       if (allowed.length > 0) {
         out.push("### Allowed by .github/workflow-guard.json", "", "| File:line | Job | Rule | Detail | Reason |", "|---|---|---|---|---|");
-        for (const v of allowed) out.push(`| \`${cell(v.file)}:${v.line}\` | \`${cell(v.job)}\` | \`${v.rule}\` | \`${cell(v.detail)}\` | ${cell(v.reason)} |`);
+        for (const v of allowed) out.push(`| ${code(`${v.file}:${v.line}`)} | ${code(v.job)} | \`${v.rule}\` | ${code(v.detail)} | ${text(v.reason)} |`);
         out.push("");
       }
       if (unused.length > 0) {
         out.push("### Allow entries that allowed nothing", "");
-        for (const e of unused) out.push(`- \`allow[${e.index}]\` ${cell(e.workflow)} / ${cell(e.job)} / \`${e.rule}\`${e.match ? ` / \`${cell(e.match)}\`` : ""}: remove it, or fix its names`);
+        for (const e of unused) out.push(`- \`allow[${e.index}]\` ${text(e.workflow)} / ${text(e.job)} / \`${e.rule}\`${e.match ? ` / ${code(e.match)}` : ""}: remove it, or fix its names`);
         out.push("");
       }
       return out.join("\n");
     }
-    module2.exports = { annotations: annotations2, textReport: textReport2, summary: summary2 };
+    module2.exports = { annotations: annotations2, textReport: textReport2, summary: summary2, markdownText: text, markdownCode: code };
   }
 });
 

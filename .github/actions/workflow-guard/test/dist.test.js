@@ -45,7 +45,10 @@ test('the built action writes annotations and a job summary listing file, job an
   assert.equal(result.status, 1);
   assert.match(result.stdout, /::error file=test\/fixtures\/public-self-hosted\/bad\.yml,line=4,title=workflow-guard public-self-hosted::/);
   const summary = fs.readFileSync(summaryFile, 'utf8');
-  assert.match(summary, /\| `test\/fixtures\/public-self-hosted\/bad\.yml:4` \| `linux` \| `public-self-hosted` \|/);
+  assert.ok(
+    summary.includes('| <code>test\\/fixtures\\/public\\-self\\-hosted\\/bad\\.yml\\:4</code> | <code>linux</code> | `public-self-hosted` |'),
+    summary,
+  );
 });
 
 test('a bad argument exits 2', () => {

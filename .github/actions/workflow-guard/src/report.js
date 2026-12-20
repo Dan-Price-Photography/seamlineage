@@ -37,8 +37,18 @@ function textReport({ failing, allowed, unused, errors }, fileCount) {
   return out.join('\n');
 }
 
-function cell(s) {
-  return String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+// Summary text comes from workflow files and the allow-list, so it must render as itself. Every ASCII punctuation character is
+// backslash-escaped (CommonMark allows that for all of them, the backslash included): a `|` cannot end a table cell, a `\` cannot undo
+// that escape, and `*`, `_`, `<`, `&` or a backtick cannot become emphasis, HTML or an entity. Code is a <code> element, not a backtick
+// span, because a backtick span shows backslashes literally and so cannot carry these escapes.
+function text(s) {
+  return String(s)
+    .replace(/[\\!-/:-@[\]-`{-~]/g, '\\$&')
+    .replace(/\r?\n/g, ' ');
+}
+
+function code(s) {
+  return `<code>${text(s)}</code>`;
 }
 
 function summary({ failing, allowed, unused, errors }, fileCount) {
@@ -48,25 +58,25 @@ function summary({ failing, allowed, unused, errors }, fileCount) {
   out.push('');
   if (errors.length > 0) {
     out.push('### Errors', '');
-    for (const e of errors) out.push(`- ${e.file ? `\`${e.file}:${e.line || 1}\` ` : ''}${cell(e.message)}`);
+    for (const e of errors) out.push(`- ${e.file ? `${code(`${e.file}:${e.line || 1}`)} ` : ''}${text(e.message)}`);
     out.push('');
   }
   if (failing.length > 0) {
     out.push('### Violations', '', '| File:line | Job | Rule | Detail | Why |', '|---|---|---|---|---|');
-    for (const v of failing) out.push(`| \`${cell(v.file)}:${v.line}\` | \`${cell(v.job)}\` | \`${v.rule}\` | \`${cell(v.detail)}\` | ${cell(v.message)} |`);
+    for (const v of failing) out.push(`| ${code(`${v.file}:${v.line}`)} | ${code(v.job)} | \`${v.rule}\` | ${code(v.detail)} | ${text(v.message)} |`);
     out.push('');
   }
   if (allowed.length > 0) {
     out.push('### Allowed by .github/workflow-guard.json', '', '| File:line | Job | Rule | Detail | Reason |', '|---|---|---|---|---|');
-    for (const v of allowed) out.push(`| \`${cell(v.file)}:${v.line}\` | \`${cell(v.job)}\` | \`${v.rule}\` | \`${cell(v.detail)}\` | ${cell(v.reason)} |`);
+    for (const v of allowed) out.push(`| ${code(`${v.file}:${v.line}`)} | ${code(v.job)} | \`${v.rule}\` | ${code(v.detail)} | ${text(v.reason)} |`);
     out.push('');
   }
   if (unused.length > 0) {
     out.push('### Allow entries that allowed nothing', '');
-    for (const e of unused) out.push(`- \`allow[${e.index}]\` ${cell(e.workflow)} / ${cell(e.job)} / \`${e.rule}\`${e.match ? ` / \`${cell(e.match)}\`` : ''}: remove it, or fix its names`);
+    for (const e of unused) out.push(`- \`allow[${e.index}]\` ${text(e.workflow)} / ${text(e.job)} / \`${e.rule}\`${e.match ? ` / ${code(e.match)}` : ''}: remove it, or fix its names`);
     out.push('');
   }
   return out.join('\n');
 }
 
-module.exports = { annotations, textReport, summary };
+module.exports = { annotations, textReport, summary, markdownText: text, markdownCode: code };
