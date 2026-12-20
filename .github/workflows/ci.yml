@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+# Least privilege (CodeQL actions/missing-workflow-permissions): the job only checks out code.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
