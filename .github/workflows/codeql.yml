@@ -1,0 +1,39 @@
+name: codeql
+
+# Weekly CodeQL scan (owner decision 2026-12-20: weekly only, no merge gate).
+# A standalone copy of Dan-Price-Photography/org-ops/.github/workflows/codeql-reusable.yml, because this
+# public repository cannot call a workflow in the private org-ops. Keep the steps and pins in step with it.
+# Category /language:<lang> is the one default setup used, so existing alerts and dismissals carry over.
+on:
+  schedule:
+    - cron: '17 6 * * 0'  # Sundays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest  # public repository: GitHub-hosted only
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, csharp]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
