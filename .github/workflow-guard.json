@@ -14,6 +14,13 @@
       "job": "release",
       "match": "packages",
       "reason": "Pushes the NuGet packages to GitHub Packages. Same gate: the release environment (v* tags only) and the admin-only release-tags ruleset."
+    },
+    {
+      "rule": "write-permission",
+      "workflow": "codeql.yml",
+      "job": "analyze",
+      "match": "security-events",
+      "reason": "CodeQL uploads its weekly results to code scanning; schedule and dispatch only, runs on main only, no secrets (org-ops codeql-reusable.yml)."
     }
   ]
 }
