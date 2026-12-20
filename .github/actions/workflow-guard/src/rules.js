@@ -157,9 +157,25 @@ function writeScopes(data, id, job) {
     .map(([scope]) => ({ scope: scope.toLowerCase(), path: [...base, scope] }));
 }
 
+/**
+ * household-platform's shared app-deploy workflow (ADR app-repos-deploy-infra-through-a-shared-approved-workflow), at main or a full
+ * commit SHA. Every job of it that signs in declares a main-only environment and holds id-token: write itself, and the guard checks
+ * those jobs where they are defined, so an app repo's call job may pass it id-token: write. Any other ref, workflow or scope is not this.
+ */
+const APP_DEPLOY_WORKFLOW = 'Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml';
+
+function callsAppDeploy(job) {
+  if (!isCallJob(job)) return false;
+  const uses = job.uses.trim();
+  const prefix = `${APP_DEPLOY_WORKFLOW}@`;
+  if (!uses.startsWith(prefix)) return false;
+  const ref = uses.slice(prefix.length);
+  return ref === 'main' || /^[0-9a-f]{40}$/i.test(ref);
+}
+
 /** The built-in allow-list (README "Rule 2"). Anything else needs an entry in .github/workflow-guard.json. */
 function defaultAllowsWrite(scope, id, job) {
-  if (scope === 'id-token') return hasEnvironment(job);
+  if (scope === 'id-token') return hasEnvironment(job) || callsAppDeploy(job);
   if (scope === 'checks') return id === 'verdict';
   if (scope === 'pull-requests') return id === 'protected-paths';
   return false;
@@ -173,7 +189,7 @@ function writePermission({ data }) {
       if (defaultAllowsWrite(scope, id, job)) continue;
       const why =
         scope === 'id-token'
-          ? 'id-token: write is allowed only on a job with an environment'
+          ? 'id-token: write is allowed only on a job with an environment, or one calling the shared app-deploy workflow at main or a commit SHA'
           : scope === 'write-all'
             ? 'write-all grants every scope'
             : 'not in the allow-list';
@@ -333,4 +349,5 @@ module.exports = {
   secretsIn,
   isSelfHosted,
   pinProblem,
+  callsAppDeploy,
 };

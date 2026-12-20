@@ -1,0 +1,17 @@
+on: { push: { branches: [main] } }
+permissions:
+  contents: read
+jobs:
+  deploy:
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@main
+    with: { resource-group: app-rg }
+  deploy-pinned:
+    permissions:
+      actions: read
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@0123456789abcdef0123456789abcdef01234567

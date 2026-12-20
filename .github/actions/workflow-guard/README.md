@@ -34,6 +34,7 @@ built in:
 | Scope | Allowed on |
 |---|---|
 | `id-token: write` | a job with an `environment:` |
+| `id-token: write` | a job that calls `Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@main` (or `@<full commit SHA>`) |
 | `checks: write` | a job named `verdict` (the runway-ship verdict) |
 | `pull-requests: write` | a job named `protected-paths` |
 
@@ -42,6 +43,12 @@ or the repository's allow-list names it.
 *Why.* A workflow-level `id-token: write` hands an OIDC token to every job, including the ones on no environment; `contents: write` or
 `packages: write` from a branch can push or publish. The workflow's scopes count for every job that does not declare its own, so move a
 write down to the one job that needs it.
+
+The app-deploy call (ADR app-repos-deploy-infra-through-a-shared-approved-workflow) needs `id-token: write` on its call job, which
+cannot declare an environment; the token reaches only the called workflow's own jobs, and in household-platform each of those that
+signs in declares a main-only environment and holds `id-token: write` itself, where rules 1, 2 and 4 check it. Only that workflow at
+`main` or a full commit SHA counts: any other ref or workflow, or any other write scope on the job, still fails, and rule 1 still fails
+`secrets: inherit` on it.
 
 ### 3. `untrusted-checkout`: no pull request code in privileged runs
 
@@ -118,7 +125,8 @@ Keep the version as a comment: `uses: actions/checkout@d23441a48e516b6c34aea4fa4
 Add one of these as `.github/workflows/workflow-guard.yml`. No `paths` filter, so the check always reports and can be required.
 
 **Private repositories** use the action from household-platform (household-platform's Actions settings already let the org's private
-repositories use its actions, as they do runway-ship):
+repositories use its actions, as they do runway-ship). It runs on `ubuntu-latest`, not the fleet: it takes seconds and holds no
+secrets, and on the shared fleet it queued behind long test jobs, holding up every pull request's required checks:
 
 ```yaml
 name: workflow-guard
@@ -133,7 +141,7 @@ permissions:
 
 jobs:
   workflow-guard:
-    runs-on: ${{ fromJSON(vars.LINUX_RUNNER) }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: Dan-Price-Photography/household-platform/.github/actions/workflow-guard@main

@@ -1,0 +1,34 @@
+on: { push: { branches: [main] } }
+permissions:
+  contents: read
+jobs:
+  branch-ref:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@my-branch
+  tag-ref:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@v1
+  short-sha:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@0123456
+  other-workflow:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/deploy.yml@main
+  other-repo:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/app-other/.github/workflows/app-deploy.yml@main
+  extra-write:
+    permissions:
+      id-token: write
+      contents: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@main
+  inherits:
+    permissions:
+      id-token: write
+    uses: Dan-Price-Photography/household-platform/.github/workflows/app-deploy.yml@main
+    secrets: inherit

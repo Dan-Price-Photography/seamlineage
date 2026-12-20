@@ -27,6 +27,7 @@ function sorted(pairs) {
 const GOOD = [
   ['secret-without-environment/good.yml', 'private'],
   ['write-permission/good.yml', 'private'],
+  ['write-permission/good-app-deploy.yml', 'private'],
   ['untrusted-checkout/good.yml', 'private'],
   ['untrusted-checkout/good-pull-request.yml', 'private'],
   ['environment-runner/good.yml', 'private'],
@@ -67,6 +68,28 @@ test('2 write-permission: write scopes outside the built-in allow-list, inherite
       ['everything', 'write-all'],
       ['not-verdict', 'checks'],
     ]),
+  );
+});
+
+test('2 write-permission: a call of the shared app-deploy workflow at main or a full SHA may hold id-token: write, and nothing else', () => {
+  assert.deepEqual(found(rules.writePermission, 'write-permission/good-app-deploy.yml'), []);
+  assert.deepEqual(
+    sorted(found(rules.writePermission, 'write-permission/bad-app-deploy.yml')),
+    sorted([
+      ['branch-ref', 'id-token'],
+      ['tag-ref', 'id-token'],
+      ['short-sha', 'id-token'],
+      ['other-workflow', 'id-token'],
+      ['other-repo', 'id-token'],
+      ['extra-write', 'contents'],
+    ]),
+  );
+});
+
+test('1 secret-without-environment still fails secrets: inherit on a call of the shared app-deploy workflow', () => {
+  assert.deepEqual(
+    found(rules.secretWithoutEnvironment, 'write-permission/bad-app-deploy.yml').filter(([job]) => job === 'inherits'),
+    [['inherits', 'inherit']],
   );
 });
 
