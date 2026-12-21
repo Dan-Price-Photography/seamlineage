@@ -94,6 +94,7 @@ accepted picks
   [manifest.md](manifest.md#operators): the step's own `phrase` when it has one
   ([manifest.md](manifest.md#step-phrase)), otherwise its operator's `phrase`. An operator without a phrase reads as
   its name and its parameters.
+- Names in the text that are judgments keep their names; the Judgments section beneath gives their meanings.
 
 The text above is drawn from these steps: the session names its groups `run` and lists one `breakWhen` judgment; the
 last step has its own phrase.
@@ -113,7 +114,6 @@ Without them (no `groups` given, so `"groups": "session"`, and no step phrase) t
 (`"breakWhen": "variety-changes, basket-full, row-ends"`) the session line reads `start a new run when:
 variety-changes, basket-full, row-ends, or more than 5 min since the previous picked-at`. The diagram is not
 affected by a step's phrase: a step's box shows its operator and every parameter, `groups` included.
-- Names in the text that are judgments keep their names; the Judgments section beneath gives their meanings.
 
 A stage's code may do more after its last step (for example, shape or sort the output). That is not an operator, so
 the pipeline text cannot show it; the stage's examples do.
