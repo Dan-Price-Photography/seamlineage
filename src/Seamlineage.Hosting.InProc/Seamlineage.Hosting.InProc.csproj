@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Seamlineage in-process host: runs a graph in this process, records every edge, promotes recordings to fixtures, and writes the manifest.</Description>
+    <Description>Seamlineage in-process host: runs a graph in this process, records every edge, promotes recordings to fixtures, and writes the manifest (and, from it, GRAPH.md and the stage pages).</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Seamlineage.Contracts\Seamlineage.Contracts.csproj" />
+    <ProjectReference Include="..\Seamlineage.Docs\Seamlineage.Docs.csproj" />
   </ItemGroup>
 
 </Project>
