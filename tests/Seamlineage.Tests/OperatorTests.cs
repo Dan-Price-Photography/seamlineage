@@ -162,7 +162,7 @@ public class OperatorTests
         Assert.Equal([new("key", "room")], pipeline.Steps[0].Parameters);
         Assert.Equal([new("by", "at, then name")], pipeline.Steps[1].Parameters);
         Assert.Equal(
-            [new("at", "at"), new("maxGap", "2.5 s"), new KeyValuePair<string, string>("breakWhen", "shrinks")],
+            [new("at", "at"), new("maxGap", "2.5 s"), new("breakWhen", "shrinks"), new KeyValuePair<string, string>("groups", "session")],
             pipeline.Steps[2].Parameters);
         Assert.Equal(
             [new("minimum", "3"), new("keptAs", "crowd"), new KeyValuePair<string, string>("splitAs", "loner")],
@@ -178,7 +178,7 @@ public class OperatorTests
     {
         var step = Pipeline.Of<Event>().GroupBy(Room).Session(At, TimeSpan.FromSeconds(2)).Steps[^1];
 
-        Assert.Equal([new("at", "at"), new KeyValuePair<string, string>("maxGap", "2 s")], step.Parameters);
+        Assert.Equal([new("at", "at"), new("maxGap", "2 s"), new KeyValuePair<string, string>("groups", "session")], step.Parameters);
     }
 
     [Fact]
@@ -194,13 +194,58 @@ public class OperatorTests
     }
 
     [Fact]
-    public void Session_joins_several_break_judgments_with_or()
+    public void Session_lists_several_break_judgments_separated_by_commas()
     {
         var other = Judgment.Of("grows", "The event is bigger than the one before.", (IReadOnlyList<Event> s, Event next) => next.Size > s[^1].Size);
 
         var step = Pipeline.Of<Event>().GroupBy(Room).Session(At, TimeSpan.FromSeconds(2), Shrinks, other).Steps[^1];
 
-        Assert.Equal("shrinks or grows", step.Parameters.Single(p => p.Key == "breakWhen").Value);
+        Assert.Equal("shrinks, grows", step.Parameters.Single(p => p.Key == "breakWhen").Value);
+    }
+
+    [Fact]
+    public void Session_names_its_groups_as_the_stage_says()
+    {
+        var step = Pipeline.Of<Event>().GroupBy(Room).Session(At, TimeSpan.FromSeconds(2), groupsAre: "visit", Shrinks).Steps[^1];
+
+        Assert.Equal(
+            [new("at", "at"), new("maxGap", "2 s"), new("breakWhen", "shrinks"), new KeyValuePair<string, string>("groups", "visit")],
+            step.Parameters);
+    }
+
+    [Fact]
+    public void Session_groups_named_by_the_stage_split_exactly_as_sessions_do()
+    {
+        Event[] events = [new("a", "x", T0, 3), new("b", "x", T0.AddSeconds(1), 2), new("c", "x", T0.AddSeconds(9), 2)];
+
+        Assert.Equal(
+            Names(Pipeline.Of<Event>().GroupBy(Room).Session(At, TimeSpan.FromSeconds(2), Shrinks).Run(events)),
+            Names(Pipeline.Of<Event>().GroupBy(Room).Session(At, TimeSpan.FromSeconds(2), groupsAre: "visit", Shrinks).Run(events)));
+    }
+
+    [Fact]
+    public void A_step_can_be_reworded_without_changing_its_operator_or_parameters()
+    {
+        var plain = Pipeline.Of<Event>().GroupBy(Room).SplitSmallGroups(minimum: 3, keptAs: Turnout.Crowd, splitAs: Turnout.Loner);
+        var reworded = Pipeline.Of<Event>().GroupBy(Room)
+            .SplitSmallGroups(minimum: 3, keptAs: Turnout.Crowd, splitAs: Turnout.Loner)
+            .ReadsAs("groups of {minimum} or more are a {keptAs}; split the rest into {splitAs}s");
+
+        Assert.Equal("groups of {minimum} or more are a {keptAs}; split the rest into {splitAs}s", reworded.Steps[^1].Phrase);
+        Assert.Null(plain.Steps[^1].Phrase);
+        Assert.Equal(plain.Steps[^1].Operator, reworded.Steps[^1].Operator);
+        Assert.Equal(plain.Steps[^1].OperatorPhrase, reworded.Steps[^1].OperatorPhrase);
+        Assert.Equal(plain.Steps[^1].Parameters, reworded.Steps[^1].Parameters);
+        Assert.Null(reworded.Steps[0].Phrase);
+    }
+
+    [Fact]
+    public void Rewording_a_step_does_not_change_what_the_pipeline_does()
+    {
+        Event[] events = [new("a", "x"), new("b", "x"), new("c", "y")];
+        var plain = Pipeline.Of<Event>().GroupBy(Room).SplitSmallGroups(minimum: 2, keptAs: Turnout.Crowd, splitAs: Turnout.Loner);
+
+        Assert.Equal(Labelled(plain.Run(events)), Labelled(plain.ReadsAs("pairs or more are a {keptAs}").Run(events)));
     }
 
     [Fact]
@@ -217,13 +262,13 @@ public class OperatorTests
             [
                 "group by {key}",
                 "order each group by {by}",
-                "start a new session when: more than {maxGap} since the previous {at}[, or {breakWhen}]",
+                "start a new {groups} when: [{breakWhen}, or ]more than {maxGap} since the previous {at}",
                 "keep groups of {minimum} or more whole as {keptAs}; split the rest into groups of one, each {splitAs}",
             ],
             steps.Select(s => s.OperatorPhrase));
         foreach (var step in steps)
         foreach (var name in System.Text.RegularExpressions.Regex.Matches(step.OperatorPhrase!, @"\{(\w+)\}").Select(m => m.Groups[1].Value))
-            Assert.Contains(name, new[] { "key", "by", "at", "maxGap", "breakWhen", "minimum", "keptAs", "splitAs" });
+            Assert.Contains(name, new[] { "key", "by", "at", "maxGap", "breakWhen", "groups", "minimum", "keptAs", "splitAs" });
     }
 
     [Fact]
