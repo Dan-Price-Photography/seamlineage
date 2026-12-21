@@ -1,6 +1,6 @@
 # harvest graph
 
-Generated from `graph.manifest.json` by `seamlineage graph`. Do not edit.
+Generated from `graph.manifest.json` by `dotnet run --project src/Harvest.Host -- manifest --graph GRAPH.md --fixtures fixtures`. Do not edit.
 
 Boxes are the data passed between stages; arrows are stages.
 

@@ -1,6 +1,6 @@
 # group-baskets
 
-Generated from `graph.manifest.json` by `seamlineage graph`. Do not edit. Part of the [harvest graph](../GRAPH.md).
+Generated from `graph.manifest.json` by `dotnet run --project src/Harvest.Host -- manifest --graph GRAPH.md --fixtures fixtures`. Do not edit. Part of the [harvest graph](../GRAPH.md).
 
 Groups 3 or more picks from one row, each within 5 minutes of the last and of the same variety, into a basket; every other pick is loose, a group of one.
 
