@@ -32,7 +32,7 @@ by: picked-at, then id`"]
 at: picked-at
 maxGap: 5 min
 breakWhen: variety-changes
-groups: session`"]
+groups: run`"]
         group_baskets_4["`**split-small-groups**
 minimum: 3
 keptAs: basket
@@ -54,8 +54,8 @@ How the stage decides, one step per line, from its operators' phrases. The names
 accepted picks
 | group by row
 | order each group by picked-at, then id
-| start a new session when: variety-changes, or more than 5 min since the previous picked-at
-| keep groups of 3 or more whole as basket; split the rest into groups of one, each loose
+| start a new run when: variety-changes, or more than 5 min since the previous picked-at
+| runs of 3 or more picks are a basket; the rest are loose picks
 ```
 
 ## Judgments

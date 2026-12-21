@@ -37,7 +37,7 @@
             "at": "picked-at",
             "maxGap": "5 min",
             "breakWhen": "variety-changes",
-            "groups": "session"
+            "groups": "run"
           }
         },
         {
@@ -46,7 +46,8 @@
             "minimum": "3",
             "keptAs": "basket",
             "splitAs": "loose"
-          }
+          },
+          "phrase": "runs of {minimum} or more picks are a {keptAs}; the rest are {splitAs} picks"
         }
       ],
       "judgments": {

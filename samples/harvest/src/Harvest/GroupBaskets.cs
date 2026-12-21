@@ -4,8 +4,8 @@ using Seamlineage.Operators;
 namespace Harvest;
 
 /// <summary>
-/// Picks → baskets, composed from generic operators: group by row, put in picking order, split into sessions, keep
-/// sessions of 3 or more as baskets and split the rest into loose picks. The steps and the judgments below are listed
+/// Picks → baskets, composed from generic operators: group by row, put in picking order, split into runs (sessions,
+/// in the orchard's words), keep runs of 3 or more as baskets and split the rest into loose picks. The steps and the judgments below are listed
 /// in graph.manifest.json and drawn in GRAPH.md; this class only names the judgments and shapes the output.
 /// </summary>
 public sealed class GroupBaskets : IStage<CheckedPicks, Baskets>, IComposedStage, IHasExampleView
@@ -32,8 +32,9 @@ public sealed class GroupBaskets : IStage<CheckedPicks, Baskets>, IComposedStage
         Pipeline.Of<Pick>("accepted picks")
             .GroupBy(Row)
             .OrderBy(PickedAt, Id)
-            .Session(PickedAt, maxGap: TimeSpan.FromMinutes(5), VarietyChanges)
-            .SplitSmallGroups(minimum: 3, keptAs: BasketKind.Basket, splitAs: BasketKind.Loose);
+            .Session(PickedAt, maxGap: TimeSpan.FromMinutes(5), groupsAre: "run", VarietyChanges)
+            .SplitSmallGroups(minimum: 3, keptAs: BasketKind.Basket, splitAs: BasketKind.Loose)
+            .ReadsAs("runs of {minimum} or more picks are a {keptAs}; the rest are {splitAs} picks");
 
     public IReadOnlyList<StepInfo> Steps => Grouping.Steps;
 

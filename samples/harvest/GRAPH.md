@@ -30,7 +30,7 @@ by: picked-at, then id`"]
 at: picked-at
 maxGap: 5 min
 breakWhen: variety-changes
-groups: session`"]
+groups: run`"]
         group_baskets_4["`**split-small-groups**
 minimum: 3
 keptAs: basket
