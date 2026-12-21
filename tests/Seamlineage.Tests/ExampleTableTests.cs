@@ -98,6 +98,115 @@ public class ExampleTableTests
         Assert.Contains("| 3 items | 1 item | 0 items | {…} | a \\| b c | 1.5 | true |", table);
     }
 
+    private const string Rationals = """
+        { "values": [
+            { "id": "a", "numerator": -2, "denominator": 1 },
+            { "id": "b", "denominator": 1 },
+            { "id": "c", "numerator": 1 },
+            { "id": "d", "numerator": "1|2", "denominator": 3 }
+        ] }
+        """;
+
+    [Fact]
+    public void A_template_column_joins_the_values_of_its_placeholders_with_its_literal_text()
+    {
+        var view = """{ "rows": "values", "columns": [ { "label": "id", "path": "id" }, { "label": "exposure", "template": "{numerator}/{denominator}" } ] }""";
+
+        var table = ExampleTable.Render(View(view), Rationals, "{}");
+
+        Assert.Contains("| a | -2/1 |\n", table);
+    }
+
+    [Fact]
+    public void A_template_cell_is_empty_when_any_placeholder_resolves_to_nothing()
+    {
+        var view = """{ "rows": "values", "columns": [ { "label": "id", "path": "id" }, { "label": "exposure", "template": "{numerator}/{denominator}" } ] }""";
+
+        var table = ExampleTable.Render(View(view), Rationals, "{}");
+
+        Assert.Contains("| b |  |\n", table);
+        Assert.Contains("| c |  |\n", table);
+    }
+
+    [Fact]
+    public void A_template_escapes_pipes_from_its_values_and_its_text_and_doubled_braces_are_literal()
+    {
+        var view = """{ "rows": "values", "columns": [ { "label": "id", "path": "id" }, { "label": "shown", "template": "{{{numerator}}} | {denominator}" } ] }""";
+
+        var table = ExampleTable.Render(View(view), Rationals, "{}");
+
+        Assert.Contains("| d | {1\\|2} \\| 3 |\n", table);
+        Assert.Contains("| a | {-2} \\| 1 |\n", table);
+    }
+
+    [Fact]
+    public void A_template_placeholder_follows_the_path_rules_and_shows_values_as_cells_do()
+    {
+        var view = """{ "rows": "", "columns": [ { "label": "x", "template": "{tags.0} {address.city} {tags} {address} {none}" } ] }""";
+
+        var table = ExampleTable.Render(View(view), """[ { "tags": [ "a", "b" ], "address": { "city": "Leeds" }, "none": null } ]""", "{}");
+
+        Assert.Contains("| a Leeds 2 items {…} null |\n", table);
+    }
+
+    [Fact]
+    public void A_template_column_reads_the_matched_output_record_in_the_outcome()
+    {
+        var view = """
+            { "rows": "picks", "columns": [ { "label": "pick", "path": "id" } ],
+              "outcome": { "from": "groups", "members": "picks", "match": "id", "columns": [ { "label": "basket", "template": "{key} ({kind})" } ] } }
+            """;
+
+        var table = ExampleTable.Render(View(view), """{ "picks": [ { "id": "p1" }, { "id": "p2" } ] }""", """{ "groups": [ { "key": "k1", "kind": "loose", "picks": [ { "id": "p1" } ] } ] }""");
+
+        Assert.Contains("| p1 | k1 (loose) |", table);
+        Assert.Contains("| p2 | – |", table);
+    }
+
+    [Theory]
+    [InlineData("{numerator", "the example view's column 'c' has a malformed template '{numerator': a { is not closed")]
+    [InlineData("numerator}", "the example view's column 'c' has a malformed template 'numerator}': a } has no { (write }} for a brace)")]
+    [InlineData("{a{b}}", "the example view's column 'c' has a malformed template '{a{b}}': a { is not closed")]
+    [InlineData("{}/{d}", "the example view's column 'c' has a malformed template '{}/{d}': a placeholder is empty")]
+    [InlineData("no fields", "the example view's column 'c' has a malformed template 'no fields': it has no placeholder")]
+    [InlineData("{{x}}", "the example view's column 'c' has a malformed template '{{x}}': it has no placeholder")]
+    public void Reports_a_malformed_template(string template, string problem)
+    {
+        var view = View($$"""{ "rows": "values", "columns": [ { "label": "c", "template": {{System.Text.Json.JsonSerializer.Serialize(template)}} } ] }""");
+
+        Assert.Equal([problem], ExampleTable.Check(view));
+    }
+
+    [Fact]
+    public void A_malformed_template_renders_an_empty_cell()
+    {
+        var view = """{ "rows": "values", "columns": [ { "label": "id", "path": "id" }, { "label": "c", "template": "{numerator" } ] }""";
+
+        Assert.Contains("| a |  |\n", ExampleTable.Render(View(view), Rationals, "{}"));
+    }
+
+    [Fact]
+    public void Reports_a_column_with_both_a_path_and_a_template_and_checks_outcome_columns_too()
+    {
+        var view = View("""
+            { "rows": "r", "columns": [ { "label": "both", "path": "id", "template": "{id}" } ],
+              "outcome": { "from": "g", "match": "id", "columns": [ { "label": "out", "template": "{key" } ] } }
+            """);
+
+        Assert.Equal(
+            [
+                "the example view's column 'both' has both a path and a template",
+                "the example view's column 'out' has a malformed template '{key': a { is not closed",
+            ],
+            ExampleTable.Check(view));
+    }
+
+    [Fact]
+    public void A_view_of_path_columns_has_no_problems()
+    {
+        Assert.Empty(ExampleTable.Check(View(BasketView)));
+    }
+
     [Fact]
     public void Reports_a_rows_path_that_is_not_a_list_and_says_so_on_the_page()
     {

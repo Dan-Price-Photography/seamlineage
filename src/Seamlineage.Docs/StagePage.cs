@@ -99,6 +99,7 @@ public static class StagePage
             : "This stage declares no example view, so each case shows the top-level lists of its input.json and "
               + "expected.json as tables, with nested values summarised.\n");
 
+        foreach (var problem in ExampleTable.Check(view)) problems?.Add($"{name}: {problem}");
         foreach (var example in cases)
         {
             md.Append($"\n### [{example.Name}]({context.CaseLink(name, example.Name)})\n\n");

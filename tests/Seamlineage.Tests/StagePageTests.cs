@@ -130,6 +130,20 @@ public class StagePageTests
     }
 
     [Fact]
+    public void Reports_a_malformed_template_column_once_for_the_stage_and_renders_template_columns()
+    {
+        var manifest = Manifest.Replace(
+            "\"columns\": [ { \"label\": \"tree\", \"path\": \"name\" } ]",
+            "\"columns\": [ { \"label\": \"tree\", \"template\": \"{name} ({height\" }, { \"label\": \"named\", \"template\": \"<{name}>\" } ]");
+        var problems = new List<string>();
+
+        var page = StagePage.FromManifest(manifest, "pick-trees", Cases, problems: problems);
+
+        Assert.Equal(["pick-trees: the example view's column 'tree' has a malformed template '{name} ({height': a { is not closed"], problems);
+        Assert.Contains("| tree | named | → group |\n|---|---|---|\n|  | <oak> | 3 |\n", page);
+    }
+
+    [Fact]
     public void Rejects_a_stage_the_manifest_does_not_have()
     {
         Assert.Throws<InvalidDataException>(() => Page("prune"));

@@ -66,13 +66,13 @@ public static class ExampleTable
         Header(md, [.. columns.Select(c => c.Label), .. outcomeColumns.Select(c => "→ " + c.Label)]);
         foreach (var row in rows)
         {
-            var cells = columns.Select(c => Cell(row, c.Path)).ToList();
+            var cells = columns.Select(c => Cell(row, c)).ToList();
             if (outcome is not null)
             {
                 var key = DotPath.TryResolve(row, match, out var k) ? k : null;
                 var home = groups.FirstOrDefault(g => g.Members.Any(member =>
                     DotPath.TryResolve(member, match, out var other) && JsonNode.DeepEquals(key, other))).Group;
-                cells.AddRange(outcomeColumns.Select(c => home is null ? "–" : Cell(home, c.Path)));
+                cells.AddRange(outcomeColumns.Select(c => home is null ? "–" : Cell(home, c)));
             }
             Row(md, cells);
         }
@@ -109,9 +109,30 @@ public static class ExampleTable
         return md.ToString();
     }
 
-    private static List<(string Label, string Path)> Columns(JsonNode? columns) =>
+    /// <summary>
+    /// Each way the view itself is malformed, whatever the case: a column with both a path and a template, or a
+    /// template that does not parse (spec/examples.md, Templates). Problems that depend on a case come from
+    /// <see cref="Render"/>.
+    /// </summary>
+    public static IReadOnlyList<string> Check(JsonNode? view)
+    {
+        var problems = new List<string>();
+        foreach (var column in Columns(view?["columns"]).Concat(Columns(view?["outcome"]?["columns"])))
+        {
+            if (column.Template is null) continue;
+            if (column.Path is not null)
+                problems.Add($"the example view's column '{column.Label}' has both a path and a template");
+            else if (!ExampleTemplate.TryParse(column.Template, out _, out var error))
+                problems.Add($"the example view's column '{column.Label}' has a malformed template '{column.Template}': {error}");
+        }
+        return problems;
+    }
+
+    private sealed record Column(string Label, string? Path, string? Template);
+
+    private static List<Column> Columns(JsonNode? columns) =>
         columns is JsonArray list
-            ? [.. list.Select(c => ((string?)c?["label"] ?? "", (string?)c?["path"] ?? ""))]
+            ? [.. list.Select(c => new Column((string?)c?["label"] ?? "", (string?)c?["path"], (string?)c?["template"]))]
             : [];
 
     private static void Header(StringBuilder md, IReadOnlyList<string> labels)
@@ -122,19 +143,88 @@ public static class ExampleTable
 
     private static void Row(StringBuilder md, IEnumerable<string> cells) => md.Append("| ").Append(string.Join(" | ", cells)).Append(" |\n");
 
-    private static string Cell(JsonNode? node, string path) => DotPath.TryResolve(node, path, out var value) ? Show(value) : "";
+    // A path column (also a column with neither, read as the empty path); else a template column, empty when any
+    // placeholder resolves to nothing or the template is malformed (Check reports that).
+    private static string Cell(JsonNode? node, Column column)
+    {
+        if (column.Path is not null || column.Template is null)
+            return DotPath.TryResolve(node, column.Path ?? "", out var value) ? Show(value) : "";
+        if (!ExampleTemplate.TryParse(column.Template, out var parts, out _)) return "";
+        var text = new StringBuilder();
+        foreach (var (literal, path) in parts)
+        {
+            if (path is null) text.Append(literal);
+            else if (DotPath.TryResolve(node, path, out var value)) text.Append(Text(value));
+            else return "";
+        }
+        return Escape(text.ToString());
+    }
 
     /// <summary>A value as one table cell: text as written, numbers and booleans as JSON, nested values summarised.</summary>
-    internal static string Show(JsonNode? value) => Escape(value switch
+    internal static string Show(JsonNode? value) => Escape(Text(value));
+
+    private static string Text(JsonNode? value) => value switch
     {
         null => "null",
         JsonArray list => list.Count == 1 ? "1 item" : $"{list.Count} items",
         JsonObject => "{…}",
         JsonValue v when v.TryGetValue<string>(out var text) => text,
         _ => value.ToJsonString(),
-    });
+    };
 
     private static string Escape(string text) => text.Replace("|", "\\|").ReplaceLineEndings(" ");
+}
+
+/// <summary>
+/// The template syntax of example view columns (spec/examples.md): literal text with <c>{dot.path}</c> placeholders;
+/// <c>{{</c> and <c>}}</c> are literal braces. No expressions, formats or conditions.
+/// </summary>
+public static class ExampleTemplate
+{
+    /// <param name="parts">The template in order: literal text (path null) and placeholders (the path they hold).</param>
+    /// <param name="error">Why the template is malformed, when it is.</param>
+    public static bool TryParse(string template, out IReadOnlyList<(string Literal, string? Path)> parts, out string? error)
+    {
+        var found = new List<(string, string?)>();
+        var literal = new StringBuilder();
+        parts = found;
+        error = null;
+        for (var i = 0; i < template.Length; i++)
+        {
+            var c = template[i];
+            var doubled = i + 1 < template.Length && template[i + 1] == c;
+            if ((c == '{' || c == '}') && doubled)
+            {
+                literal.Append(c);
+                i++;
+            }
+            else if (c == '}')
+            {
+                error = "a } has no { (write }} for a brace)";
+            }
+            else if (c == '{')
+            {
+                var end = template.IndexOfAny(['{', '}'], i + 1);
+                if (end < 0 || template[end] == '{') error = "a { is not closed";
+                else if (end == i + 1) error = "a placeholder is empty";
+                else
+                {
+                    if (literal.Length > 0) found.Add((literal.ToString(), null));
+                    literal.Clear();
+                    found.Add(("", template[(i + 1)..end]));
+                    i = end;
+                }
+            }
+            else
+            {
+                literal.Append(c);
+            }
+            if (error is not null) return false;
+        }
+        if (literal.Length > 0) found.Add((literal.ToString(), null));
+        if (!found.Any(p => p.Item2 is not null)) error = "it has no placeholder";
+        return error is null;
+    }
 }
 
 /// <summary>

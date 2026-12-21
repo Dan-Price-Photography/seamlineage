@@ -77,13 +77,21 @@ Any stage may also declare an **example view**, how its examples read as tables 
 ```json
 "exampleView": {
   "rows": "accepted",
-  "columns": [ { "label": "pick", "path": "id" }, { "label": "picked at", "path": "pickedAt" } ],
+  "columns": [
+    { "label": "pick", "path": "id" },
+    { "label": "fruit", "template": "{variety}, {weightGrams} g" },
+    { "label": "picked at", "path": "pickedAt" }
+  ],
   "outcome": {
     "from": "groups", "members": "picks", "match": "id",
     "columns": [ { "label": "basket", "path": "key" }, { "label": "kind", "path": "kind" } ]
   }
 }
 ```
+
+A column is written as `label`, then either `path` (a dot-path to one value) or `template` (several dot-paths in
+literal text, see [Templates](examples.md#templates)); never both. A manifest without template columns is written
+exactly as before 0.2.0.
 
 Fields of a stage are written in this order: `name`, `description`, `input`, `output`, `schemaVersion`, `code`, then
 `items`, `steps`, `judgments` for a composed stage, then `exampleView` when declared. Fields of a step are written in
