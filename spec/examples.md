@@ -59,6 +59,7 @@ the manifest (`exampleView` on the stage); the implementation declares it beside
   "rows": "accepted",
   "columns": [
     { "label": "pick", "path": "id" },
+    { "label": "fruit", "template": "{variety}, {weightGrams} g" },
     { "label": "picked at", "path": "pickedAt" }
   ],
   "outcome": {
@@ -73,14 +74,15 @@ the manifest (`exampleView` on the stage); the implementation declares it beside
 | Field | Meaning |
 |---|---|
 | `rows` | Path into `input.json` to a list. Each item of it is one row of the table, in order. |
-| `columns` | The row's columns, in order: a heading (`label`) and a path into the item (`path`). |
+| `columns` | The row's columns, in order: a heading (`label`) and either a path into the item (`path`) or a template over paths into it (`template`, see [Templates](#templates)), never both. |
 | `outcome` | Optional. How each row's outcome is read from `expected.json`. |
 | `outcome.from` | Path into `expected.json` to the list of output records. |
 | `outcome.members` | Optional. Path, within one output record, to the list of items it holds. Absent: the record itself is its only member. |
 | `outcome.match` | Path applied to a row and to each member. A row's outcome is the first output record with a member whose value there is JSON-equal to the row's. |
-| `outcome.columns` | The outcome's columns, read from that output record. Headed `→ label`. A row no record holds shows `–` in each. |
+| `outcome.columns` | The outcome's columns, read from that output record, as `columns` are (a `path` or a `template`). Headed `→ label`. A row no record holds shows `–` in each. |
 
-The example above reads: one row per accepted pick, showing its id and time, then the key and kind of the group (from
+The example above reads: one row per accepted pick, showing its id, its variety and weight in one cell (`gala, 180 g`)
+and its time, then the key and kind of the group (from
 `groups`) whose `picks` include a pick with the same `id`.
 
 ### Paths
@@ -89,6 +91,23 @@ A path is field names separated by dots, e.g. `address.city`. A segment of digit
 from 0 (`tags.0`). The empty path `""` is the whole document. There are no wildcards, filters or expressions; a field
 name that contains a dot cannot be reached. A path that names no field or position resolves to nothing (an empty
 cell); a field that is present and `null` resolves to `null`.
+
+### Templates
+
+A template column shows several values of one item in one cell, e.g. an EXIF rational spread across two fields:
+`{ "label": "exposure", "template": "{numerator}/{denominator}" }` shows `-2/1` for an item with `numerator` -2 and
+`denominator` 1.
+
+- A template is literal text with placeholders. A placeholder is a path in braces, `{numerator}`, with exactly the
+  rules of [Paths](#paths), read from the same item a `path` column of that table reads.
+- `{{` and `}}` are a literal `{` and `}`.
+- There is nothing else: no expressions, formats, defaults or conditions.
+- Each placeholder shows its value as a cell does (see [Cells](#cells)), unescaped; the joined text is then escaped
+  once as a cell is, so a `|` from a value or from the literal text is escaped.
+- If **any** placeholder resolves to nothing, the whole cell is empty (a missing `numerator` shows nothing, not `/1`).
+  A field that is present and `null` shows `null`, as in a path column.
+- A template is malformed when a `{` is not closed (or holds another `{`), a `}` has no `{`, a placeholder is empty
+  (`{}`), or it has no placeholder at all. A malformed template's cells are empty, and `seamlineage check` reports it.
 
 ### Cells
 
@@ -105,4 +124,6 @@ is `none`; a list of plain values and any other value are written inline, as cel
 ### Checks
 
 `seamlineage check` reports each case a view does not fit: a `rows` path that is not a list in `input.json`, or an
-`outcome.from` path that is not a list in `expected.json`.
+`outcome.from` path that is not a list in `expected.json`. It also reports, once for the stage, each column of the
+view (or of its outcome) that has both a `path` and a `template`, or a malformed template (see
+[Templates](#templates)).

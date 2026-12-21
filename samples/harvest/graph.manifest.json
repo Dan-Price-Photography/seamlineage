@@ -68,8 +68,8 @@
             "path": "tree"
           },
           {
-            "label": "variety",
-            "path": "variety"
+            "label": "fruit",
+            "template": "{variety}, {weightGrams} g"
           },
           {
             "label": "picked at",

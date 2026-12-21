@@ -100,7 +100,13 @@ public static class GraphManifest
     }
 
     private static JsonArray Columns(IReadOnlyList<ExampleColumn> columns) =>
-        new([.. columns.Select(c => (JsonNode)new JsonObject { ["label"] = c.Label, ["path"] = c.Path })]);
+        new([.. columns.Select(c =>
+        {
+            var column = new JsonObject { ["label"] = c.Label };
+            if (c.Path is not null || c.Template is null) column["path"] = c.Path ?? "";
+            if (c.Template is not null) column["template"] = c.Template;
+            return (JsonNode)column;
+        })]);
 
     private static void Describe(Type type, IDictionary<string, JsonNode> types)
     {

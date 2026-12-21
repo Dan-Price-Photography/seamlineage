@@ -196,6 +196,22 @@ public class GraphDocsTests
     }
 
     [Fact]
+    public void Reports_a_malformed_template_column()
+    {
+        using var repo = new TempDir();
+        repo.Write("graph.manifest.json", Manifest.Replace(
+            "\"code\": \"src/Demo/Grow.cs\" }",
+            "\"code\": \"src/Demo/Grow.cs\", \"exampleView\": { \"rows\": \"\", \"columns\": [ { \"label\": \"seed\", \"template\": \"{name\" } ] } }"));
+        repo.Write("src/Demo/Grow.cs", "// grow");
+        repo.Write("fixtures/grow/tall/input.json", """[ { "name": "oak" } ]""");
+        repo.Write("fixtures/grow/tall/expected.json", """{ "height": 3 }""");
+        WriteAll(repo);
+
+        var problem = Assert.Single(GraphDocs.Check(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md")));
+        Assert.Contains("grow: the example view's column 'seed' has a malformed template '{name': a { is not closed", problem);
+    }
+
+    [Fact]
     public void Does_not_check_web_links_or_anchors()
     {
         using var repo = new TempDir();

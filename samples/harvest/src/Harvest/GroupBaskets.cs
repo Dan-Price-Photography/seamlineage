@@ -40,10 +40,13 @@ public sealed class GroupBaskets : IStage<CheckedPicks, Baskets>, IComposedStage
 
     public string Items => Grouping.Items;
 
-    /// <summary>Each example as a table: one row per accepted pick, then the basket it ended up in and that basket's kind.</summary>
+    /// <summary>
+    /// Each example as a table: one row per accepted pick (its variety and weight in one column), then the basket it ended
+    /// up in and that basket's kind.
+    /// </summary>
     public ExampleView ExampleView { get; } = new(
         Rows: "accepted",
-        Columns: [new("pick", "id"), new("tree", "tree"), new("variety", "variety"), new("picked at", "pickedAt")],
+        Columns: [new("pick", "id"), new("tree", "tree"), ExampleColumn.FromTemplate("fruit", "{variety}, {weightGrams} g"), new("picked at", "pickedAt")],
         Outcome: new(From: "groups", Match: "id", Columns: [new("basket", "key"), new("kind", "kind")], Members: "picks"));
 
     public StageResult<Baskets> Run(CheckedPicks input, StageContext context) =>

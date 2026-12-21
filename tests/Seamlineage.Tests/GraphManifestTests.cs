@@ -161,6 +161,23 @@ public class GraphManifestTests
             JsonNode.Parse(GraphManifest.Generate(graph))!["stages"]![0]!["exampleView"]!.ToJsonString());
     }
 
+    [Fact]
+    public void Writes_a_template_column_as_its_label_and_template()
+    {
+        var graph = Graph.Start<Leaf>("test").Then("plain", "Leaf → tree.", new TemplatedGrow()).Build();
+
+        Assert.Equal(
+            """{"rows":"","columns":[{"label":"leaf","path":"name"},{"label":"ratio","template":"{numerator}/{denominator}"}]}""",
+            JsonNode.Parse(GraphManifest.Generate(graph))!["stages"]![0]!["exampleView"]!.ToJsonString());
+    }
+
+    private sealed class TemplatedGrow : IStage<Leaf, Tree>, IHasExampleView
+    {
+        public ExampleView ExampleView { get; } = new("", [new("leaf", "name"), ExampleColumn.FromTemplate("ratio", "{numerator}/{denominator}")]);
+
+        public StageResult<Tree> Run(Leaf input, StageContext context) => throw new NotSupportedException();
+    }
+
     private sealed class Reworded : IStage<Tree, Tree>, IComposedStage
     {
         public IReadOnlyList<StepInfo> Steps { get; } =
