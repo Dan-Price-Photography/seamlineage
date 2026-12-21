@@ -11,7 +11,7 @@
       Package metadata for the libraries and the CLI tool; each project sets its own Description. Tests and samples
       set IsPackable=false. The release workflow sets Version from the tag (v0.1.0 → 0.1.0).
     -->
-    <Version>0.1.0-preview</Version>
+    <Version>0.2.0-preview</Version>
     <Authors>Dan Price Photography</Authors>
     <Company>Dan Price Photography</Company>
     <Copyright>Copyright Dan Price Photography and Seamlineage contributors</Copyright>
