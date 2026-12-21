@@ -48,7 +48,7 @@ Groups 3 or more picks from one row, each within 5 minutes of the last and of th
 
 ## Pipeline
 
-How the stage decides, one step per line, from its operators' phrases. The names in it are judgments, listed below.
+How the stage decides, one step per line, from its steps' phrases. The names in it are judgments, listed below.
 
 ```text
 accepted picks

@@ -69,7 +69,7 @@ public static class StagePage
         if (PipelineText.Render(manifest, stage) is not { } text) return;
 
         md.Append("\n## Pipeline\n\n");
-        md.Append("How the stage decides, one step per line, from its operators' phrases. The names in it are judgments, listed below.\n\n");
+        md.Append("How the stage decides, one step per line, from its steps' phrases. The names in it are judgments, listed below.\n\n");
         md.Append("```text\n").Append(text).Append("\n```\n");
 
         if (stage["judgments"] is JsonObject { Count: > 0 } judgments)
