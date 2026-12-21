@@ -53,7 +53,14 @@ In Markdown tables a `|` in text is escaped as `\|`.
 Sections in order (a section with nothing to show is left out):
 
 1. **Title and header**: `# <graph> graph`, which file and command generated it ("Do not edit"), and a note on how
-   to read the drawing-only lines of the raw Mermaid text.
+   to read the drawing-only lines of the raw Mermaid text. The command is the manifest's `regenerate` field
+   ([manifest.md](manifest.md#top-level)), or `seamlineage graph` when it has none, so a product that regenerates
+   with its own command (`dotnet run --project src/Host -- manifest --graph GRAPH.md --fixtures fixtures`, or a
+   local tool's `dotnet seamlineage graph ...`) has its pages say so:
+
+   ```markdown
+   Generated from `graph.manifest.json` by `dotnet run --project src/Host -- manifest --graph GRAPH.md --fixtures fixtures`. Do not edit.
+   ```
 2. **Diagram**: the whole graph.
 3. **Stages**: one row per stage: its name linked to its page, its description, a link to its code, and a link to
    its examples with their count (`none` without any).
@@ -66,9 +73,9 @@ Sections in order (a section with nothing to show is left out):
 
 `graph/<stage>.md`, sections in order:
 
-1. **Title and header**: `# <stage>`, which file and command generated it, and a link back to `GRAPH.md`; then the
-   stage's description; then a small table of its input and output types, a link to its code, and a link to its
-   examples with their count.
+1. **Title and header**: `# <stage>`, which file and command generated it (the same command as `GRAPH.md`'s), and
+   a link back to `GRAPH.md`; then the stage's description; then a small table of its input and output types, a link
+   to its code, and a link to its examples with their count.
 2. **Diagram**: the stage alone, by the Mermaid rules above. A plain stage is said to be one block of code.
 3. **Pipeline** (composed stages only): the pipeline text, in a `text` code block.
 4. **Judgments** (composed stages only): each judgment the stage uses, with its meaning.
@@ -127,3 +134,8 @@ the pipeline text cannot show it; the stage's examples do.
 - a relative link on any of the pages that resolves to no file or folder (web links and `#anchors` are not checked);
 - each example case a stage's example view does not fit ([examples.md](examples.md#checks));
 - with `--fixtures`: a stage with no examples, and an examples folder that names no stage.
+
+A page is compared whole, header included, and the header's command comes from the manifest's `regenerate` field,
+so a check needs no option for it: a page whose header names another command is stale. Every "Generate it with" and
+"Regenerate it with" message names the same command. `GeneratedFiles.DiagramIsCurrent` may be given a command,
+which then wins over the manifest's.

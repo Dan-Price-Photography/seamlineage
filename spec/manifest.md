@@ -12,6 +12,7 @@ escaping of the wire format ([examples.md](examples.md#escaping)): a description
 {
   "graph": "import",
   "input": "SourceListing",
+  "regenerate": "dotnet run --project src/Host -- manifest --graph GRAPH.md --fixtures fixtures",
   "stages": [ ... ],
   "operators": { ... },
   "types": { ... }
@@ -22,9 +23,14 @@ escaping of the wire format ([examples.md](examples.md#escaping)): a description
 |---|---|
 | `graph` | The graph's name. |
 | `input` | The type name entering the first stage. |
+| `regenerate` | Optional. The command that regenerates the manifest and its pages, as text. The pages' header names it and `seamlineage check` expects that header ([diagram.md](diagram.md#checks)); without it, `seamlineage graph`. It describes how the files are made, not the graph, so it is written only when the host is given one. |
 | `stages` | Stages in execution order (v0 graphs are linear; multi-input graphs come with joins). |
 | `operators` | Optional. Generic building blocks used by composed stages: name → `{ "description", "phrase" }` (see [Operators](#operators)). |
 | `types` | Every type reachable from an edge, sorted by name (ordinal). |
+
+Fields are written in that order; an optional field is left out, never written as `null`. Readers ignore fields
+they do not know, so a manifest with `regenerate` reads in 0.1.0 tools exactly as one without it (their pages then
+name `seamlineage graph`).
 
 ## Stage
 
