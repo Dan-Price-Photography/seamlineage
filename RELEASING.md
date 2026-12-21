@@ -39,43 +39,71 @@ release, publish a new version. (Pushing packages uses `--skip-duplicate`, so re
 > attached to each [GitHub Release](https://github.com/Dan-Price-Photography/seamlineage/releases), or build from
 > source.
 
-GitHub Packages requires authentication **even for public packages**. Create a GitHub personal access token
-(classic) with the `read:packages` scope, then add the source once:
-
-```bash
-dotnet nuget add source https://nuget.pkg.github.com/Dan-Price-Photography/index.json \
-  --name seamlineage \
-  --username <your-github-username> \
-  --password <PAT> \
-  --store-password-in-clear-text
-```
-
-(`--store-password-in-clear-text` is needed on Linux and macOS, where the encrypted store is not available.)
-
-Or, to keep the token out of files, a `nuget.config` beside your solution that reads it from environment variables:
+GitHub Packages requires authentication **even for public packages**. Keep credentials out of the repository:
+add a `nuget.config` beside your solution that names the source and maps `Seamlineage.*` to it, with no
+credentials in it:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
+    <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-    <add key="seamlineage" value="https://nuget.pkg.github.com/Dan-Price-Photography/index.json" />
+    <add key="github" value="https://nuget.pkg.github.com/Dan-Price-Photography/index.json" />
   </packageSources>
-  <packageSourceCredentials>
-    <seamlineage>
-      <add key="Username" value="%GITHUB_USER%" />
-      <add key="ClearTextPassword" value="%GITHUB_TOKEN%" />
-    </seamlineage>
-  </packageSourceCredentials>
+  <packageSourceMapping>
+    <packageSource key="github">
+      <package pattern="Seamlineage.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
 </configuration>
 ```
 
+The mapping makes `Seamlineage.*` come only from GitHub Packages and everything else only from nuget.org, so
+restore never asks the private feed for public packages.
+
+NuGet then finds the credentials for the `github` source in one of two places:
+
+- **Locally**, either a user-level source with the same name and stored credentials, added once with a GitHub
+  personal access token (classic) that has the `read:packages` scope:
+
+  ```bash
+  dotnet nuget add source https://nuget.pkg.github.com/Dan-Price-Photography/index.json \
+    --name github \
+    --username <your-github-username> \
+    --password <PAT> \
+    --store-password-in-clear-text
+  ```
+
+  (`--store-password-in-clear-text` is needed on Linux and macOS, where the encrypted store is not available.)
+
+  or the environment variable `NuGetPackageSourceCredentials_github`, set to
+  `Username=<your-github-username>;Password=<PAT>`. The part after `NuGetPackageSourceCredentials_` is the source
+  key from `nuget.config`.
+- **In GitHub Actions** in the same organisation, the workflow's own `GITHUB_TOKEN` can read the packages: give the
+  job `permissions: packages: read` and set the same variable from it:
+
+  ```yaml
+  permissions:
+    contents: read
+    packages: read
+  env:
+    NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }}
+  ```
+
+  Repositories outside the organisation need a token with `read:packages` instead.
+
+Why this shape rather than environment-variable placeholders for the username and password in `nuget.config`: a
+developer who already has a user-level source with stored credentials keeps using it unchanged, because the
+repository file adds no credentials that would override it; and when no variable is set, restore does not fail on a
+literal, unexpanded placeholder sent as the username or password. Nothing secret is ever written to a file in the
+repository.
+
 Then `dotnet add package Seamlineage.Contracts --version 0.1.0`, or for the CLI:
 `dotnet tool install --global Seamlineage.Cli --version 0.1.0` (the command is `seamlineage`).
-
-In GitHub Actions in the same organisation, the workflow's `GITHUB_TOKEN` can read the packages: give the job
-`permissions: packages: read` and set `GITHUB_USER: ${{ github.actor }}` and `GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}`
-for the `nuget.config` above. Repositories outside the organisation need a token with `read:packages`.
 
 Teams without .NET can download the single-file CLI from the GitHub Release instead; no authentication is needed.
 The macOS file is not signed, so macOS may ask for confirmation before running it.
