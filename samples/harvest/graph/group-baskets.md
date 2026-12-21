@@ -75,46 +75,46 @@ What the stage decides on each example. Each row is one item of `accepted` in th
 
 ### [a-change-of-variety-starts-a-new-basket](../fixtures/group-baskets/a-change-of-variety-starts-a-new-basket/)
 
-| pick | tree | variety | picked at | → basket | → kind |
+| pick | tree | fruit | picked at | → basket | → kind |
 |---|---|---|---|---|---|
-| p1 | row-3/tree-1 | gala | 2026-09-12T11:00:00 | p1 | basket |
-| p2 | row-3/tree-1 | gala | 2026-09-12T11:01:00 | p1 | basket |
-| p3 | row-3/tree-2 | gala | 2026-09-12T11:02:00 | p1 | basket |
-| p4 | row-3/tree-3 | bramley | 2026-09-12T11:03:00 | p4 | loose |
-| p5 | row-3/tree-3 | bramley | 2026-09-12T11:04:00 | p5 | loose |
+| p1 | row-3/tree-1 | gala, 180 g | 2026-09-12T11:00:00 | p1 | basket |
+| p2 | row-3/tree-1 | gala, 175 g | 2026-09-12T11:01:00 | p1 | basket |
+| p3 | row-3/tree-2 | gala, 190 g | 2026-09-12T11:02:00 | p1 | basket |
+| p4 | row-3/tree-3 | bramley, 260 g | 2026-09-12T11:03:00 | p4 | loose |
+| p5 | row-3/tree-3 | bramley, 240 g | 2026-09-12T11:04:00 | p5 | loose |
 
 ### [a-gap-over-five-minutes-starts-a-new-basket](../fixtures/group-baskets/a-gap-over-five-minutes-starts-a-new-basket/)
 
-| pick | tree | variety | picked at | → basket | → kind |
+| pick | tree | fruit | picked at | → basket | → kind |
 |---|---|---|---|---|---|
-| p1 | row-1/tree-1 | cox | 2026-09-12T09:00:00 | p1 | basket |
-| p2 | row-1/tree-1 | cox | 2026-09-12T09:05:00 | p1 | basket |
-| p3 | row-1/tree-2 | cox | 2026-09-12T09:10:00 | p1 | basket |
-| p4 | row-1/tree-3 | cox | 2026-09-12T09:16:00 | p4 | loose |
+| p1 | row-1/tree-1 | cox, 150 g | 2026-09-12T09:00:00 | p1 | basket |
+| p2 | row-1/tree-1 | cox, 160 g | 2026-09-12T09:05:00 | p1 | basket |
+| p3 | row-1/tree-2 | cox, 140 g | 2026-09-12T09:10:00 | p1 | basket |
+| p4 | row-1/tree-3 | cox, 155 g | 2026-09-12T09:16:00 | p4 | loose |
 
 ### [a-pick-with-no-time-is-loose](../fixtures/group-baskets/a-pick-with-no-time-is-loose/)
 
-| pick | tree | variety | picked at | → basket | → kind |
+| pick | tree | fruit | picked at | → basket | → kind |
 |---|---|---|---|---|---|
-| p1 | row-4/tree-1 | gala | 2026-09-12T15:00:00 | p1 | basket |
-| p2 | row-4/tree-1 | gala | null | p2 | loose |
-| p3 | row-4/tree-2 | gala | 2026-09-12T15:01:00 | p1 | basket |
-| p4 | row-4/tree-2 | gala | 2026-09-12T15:02:00 | p1 | basket |
+| p1 | row-4/tree-1 | gala, 180 g | 2026-09-12T15:00:00 | p1 | basket |
+| p2 | row-4/tree-1 | gala, 165 g | null | p2 | loose |
+| p3 | row-4/tree-2 | gala, 172 g | 2026-09-12T15:01:00 | p1 | basket |
+| p4 | row-4/tree-2 | gala, 168 g | 2026-09-12T15:02:00 | p1 | basket |
 
 ### [rows-never-share-a-basket](../fixtures/group-baskets/rows-never-share-a-basket/)
 
-| pick | tree | variety | picked at | → basket | → kind |
+| pick | tree | fruit | picked at | → basket | → kind |
 |---|---|---|---|---|---|
-| p1 | row-1/tree-1 | russet | 2026-09-12T14:00:00 | p1 | basket |
-| p2 | row-2/tree-1 | russet | 2026-09-12T14:01:00 | p2 | loose |
-| p3 | row-1/tree-2 | russet | 2026-09-12T14:02:00 | p1 | basket |
-| p4 | row-2/tree-2 | russet | 2026-09-12T14:03:00 | p4 | loose |
-| p5 | row-1/tree-3 | russet | 2026-09-12T14:04:00 | p1 | basket |
+| p1 | row-1/tree-1 | russet, 130 g | 2026-09-12T14:00:00 | p1 | basket |
+| p2 | row-2/tree-1 | russet, 135 g | 2026-09-12T14:01:00 | p2 | loose |
+| p3 | row-1/tree-2 | russet, 125 g | 2026-09-12T14:02:00 | p1 | basket |
+| p4 | row-2/tree-2 | russet, 140 g | 2026-09-12T14:03:00 | p4 | loose |
+| p5 | row-1/tree-3 | russet, 120 g | 2026-09-12T14:04:00 | p1 | basket |
 
 ### [three-close-picks-in-a-row-are-a-basket](../fixtures/group-baskets/three-close-picks-in-a-row-are-a-basket/)
 
-| pick | tree | variety | picked at | → basket | → kind |
+| pick | tree | fruit | picked at | → basket | → kind |
 |---|---|---|---|---|---|
-| p1 | row-1/tree-1 | gala | 2026-09-12T09:00:00 | p1 | basket |
-| p2 | row-1/tree-2 | gala | 2026-09-12T09:02:00 | p1 | basket |
-| p3 | row-1/tree-2 | gala | 2026-09-12T09:05:00 | p1 | basket |
+| p1 | row-1/tree-1 | gala, 180 g | 2026-09-12T09:00:00 | p1 | basket |
+| p2 | row-1/tree-2 | gala, 150 g | 2026-09-12T09:02:00 | p1 | basket |
+| p3 | row-1/tree-2 | gala, 170 g | 2026-09-12T09:05:00 | p1 | basket |
