@@ -53,7 +53,12 @@ A **composed** stage, built from generic operators, adds:
 "items": "accepted picks",
 "steps": [
   { "operator": "group-by", "parameters": { "key": "row" } },
-  { "operator": "session", "parameters": { "at": "picked-at", "maxGap": "5 min", "breakWhen": "variety-changes or basket-full" } }
+  { "operator": "session", "parameters": { "at": "picked-at", "maxGap": "5 min", "breakWhen": "variety-changes, basket-full", "groups": "run" } },
+  {
+    "operator": "split-small-groups",
+    "parameters": { "minimum": "3", "keptAs": "basket", "splitAs": "loose" },
+    "phrase": "runs of {minimum} or more picks are a {keptAs}; the rest are {splitAs} picks"
+  }
 ],
 "judgments": {
   "row": "The row part of the tree id, so a basket never spans rows."
@@ -63,7 +68,7 @@ A **composed** stage, built from generic operators, adds:
 | Field | Meaning |
 |---|---|
 | `items` | What the steps run over, as a reviewer reads it; the first line of the stage's pipeline text. `"items"` when the code names nothing better. |
-| `steps` | Operators in order, each with its parameters as strings, written for a reviewer: human-readable units (`"90 s"`, `"5 min"`, `"2 h"`), judgments by name, and lists joined with words (`"picked-at, then id"`, `"a or b"`). |
+| `steps` | Operators in order. Each step is `operator` (the operator's name, listed under `operators`), `parameters` (its parameters as strings, written for a reviewer: human-readable units (`"90 s"`, `"5 min"`, `"2 h"`), judgments by name, and lists written as text, see [List parameters](#list-parameters)), and optionally `phrase`, the step's own wording (see [Step phrase](#step-phrase)). |
 | `judgments` | The named product-specific decisions the steps refer to: name → one-line meaning. Code that isn't a generic operator must appear here. |
 
 Any stage may also declare an **example view**, how its examples read as tables of input → outcome
@@ -81,7 +86,40 @@ Any stage may also declare an **example view**, how its examples read as tables 
 ```
 
 Fields of a stage are written in this order: `name`, `description`, `input`, `output`, `schemaVersion`, `code`, then
-`items`, `steps`, `judgments` for a composed stage, then `exampleView` when declared.
+`items`, `steps`, `judgments` for a composed stage, then `exampleView` when declared. Fields of a step are written in
+this order: `operator`, `parameters`, then `phrase` when the step has its own. Parameters keep the order the
+operator gives them (for `session`: `at`, `maxGap`, `breakWhen` when given, `groups`).
+
+### List parameters
+
+A parameter that holds several values is one string, written so that it reads right inside a phrase:
+
+- `by` keys of `order-by` are joined by `", then "`: `"picked-at, then id"`.
+- `breakWhen` judgments of `session` are joined by `", "`: `"a"`, `"a, b"`, `"a, b, c"`. The operator's phrase
+  supplies the closing `", or "` (see [Operators](#operators)), so the line reads as an English list for any count.
+  Manifests written before 0.2.0 joined them by `" or "` (`"a or b"`); readers render that as written.
+
+The parameters stay plain text for a reviewer, not data: tools should not split them to recover the values (the
+conformance suite's typed parameters are the place for that, see [operators.md](operators.md)).
+
+### Step phrase
+
+A step may carry its own `phrase`: a phrase template in the stage's words that replaces its operator's `phrase` for
+that one step, in the stage's pipeline text only. It changes nothing else: the step still names its `operator`, the
+operator keeps its generic `phrase` under `operators`, and every parameter is still listed. The template uses exactly
+the syntax and rendering rules of an operator's phrase (see [Operators](#operators)), so a parameter the step's
+phrase does not show is appended as `(name: value)` and wording can never hide a parameter.
+
+```json
+{
+  "operator": "split-small-groups",
+  "parameters": { "minimum": "3", "keptAs": "bracket", "splitAs": "single" },
+  "phrase": "groups of {minimum} or more are a {keptAs}; split the rest into {splitAs}s"
+}
+```
+
+reads `groups of 3 or more are a bracket; split the rest into singles`. With `"phrase": "groups of {minimum} or more
+are a {keptAs}"` it reads `groups of 3 or more are a bracket (splitAs: single)`.
 
 ## Operators
 
@@ -90,7 +128,7 @@ Fields of a stage are written in this order: `name`, `description`, `input`, `ou
   "group-by": { "description": "Splits the items into groups that share a key, in the order each key first appears.", "phrase": "group by {key}" },
   "session": {
     "description": "Splits each ordered group into sessions: ...",
-    "phrase": "start a new session when: more than {maxGap} since the previous {at}[, or {breakWhen}]"
+    "phrase": "start a new {groups} when: [{breakWhen}, or ]more than {maxGap} since the previous {at}"
   }
 }
 ```
@@ -98,7 +136,7 @@ Fields of a stage are written in this order: `name`, `description`, `input`, `ou
 | Field | Meaning |
 |---|---|
 | `description` | Required. What the operator does, for any parameters, in a sentence or two. |
-| `phrase` | Optional. A **phrase template**: how one step of this operator reads as a line of pipeline text, filled from that step's parameters. |
+| `phrase` | Optional. A **phrase template**: how one step of this operator reads as a line of pipeline text, filled from that step's parameters. A step's own `phrase` replaces it for that step (see [Step phrase](#step-phrase)). |
 
 A phrase template is text with placeholders, and nothing else (no conditions, loops or functions):
 
@@ -115,6 +153,20 @@ Rendering rules, so every tool writes the same line:
   nothing is hidden.
 - An operator without a `phrase` reads as its name followed by its parameters the same way, e.g.
   `partition-by-size (minimum: 3)`.
+- A step's template is its own `phrase` when it has one, otherwise its operator's `phrase`.
+
+For example, the `session` phrase above, with `at` `shot-time`, `maxGap` `2 s` and `groups` `group`, reads:
+
+| `breakWhen` | Line |
+|---|---|
+| `"a, b, c"` | `start a new group when: a, b, c, or more than 2 s since the previous shot-time` |
+| `"a"` | `start a new group when: a, or more than 2 s since the previous shot-time` |
+| absent | `start a new group when: more than 2 s since the previous shot-time` |
+
+Session writes `groups` on every step (`"session"` unless the stage names its groups), so `{groups}` always resolves.
+A manifest written before 0.2.0 has no `groups` parameter and lists its own, older `session` phrase
+(`"start a new session when: more than {maxGap} since the previous {at}[, or {breakWhen}]"`); it is rendered from
+that phrase as written, so it reads exactly as it did.
 
 Older v0 manifests wrote an operator as its description alone (`"group-by": "Splits..."`); readers should accept
 that form as an operator with no phrase.
