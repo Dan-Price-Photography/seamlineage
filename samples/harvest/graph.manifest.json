@@ -1,6 +1,7 @@
 {
   "graph": "harvest",
   "input": "PickLog",
+  "regenerate": "dotnet run --project src/Harvest.Host -- manifest --graph GRAPH.md --fixtures fixtures",
   "stages": [
     {
       "name": "check-picks",

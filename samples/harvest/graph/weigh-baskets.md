@@ -1,6 +1,6 @@
 # weigh-baskets
 
-Generated from `graph.manifest.json` by `seamlineage graph`. Do not edit. Part of the [harvest graph](../GRAPH.md).
+Generated from `graph.manifest.json` by `dotnet run --project src/Harvest.Host -- manifest --graph GRAPH.md --fixtures fixtures`. Do not edit. Part of the [harvest graph](../GRAPH.md).
 
 Totals the weight of each basket and of the whole harvest, loose picks included.
 

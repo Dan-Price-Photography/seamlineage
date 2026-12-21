@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Seamlineage.Cli;
 using Seamlineage.Contracts;
 using Seamlineage.Hosting.InProc;
+using Seamlineage.Testing;
 
 namespace Seamlineage.Tests;
 
@@ -180,5 +183,233 @@ public class InProcHostTests
 
         Assert.Equal(2, InProcHost.Main(["frobnicate"], Garden.Define(), TextWriter.Null, stderr));
         Assert.Contains("usage:", stderr.ToString());
+    }
+    private static (int Exit, string Out, string Err) Host(string[] args, Func<string, object?>? readInput = null,
+        Func<object, string?>? summarize = null, string? regenerate = null, Func<Type, string>? codePath = null)
+    {
+        var (stdout, stderr) = (new StringWriter(), new StringWriter());
+        var exit = InProcHost.Main(args, Garden.Define(), stdout, stderr, codePath, readInput, summarize, regenerate);
+        return (exit, stdout.ToString(), stderr.ToString());
+    }
+
+    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
+
+    // A host that also accepts a folder: the hook lists it; anything else falls back to reading JSON.
+    private static object? ListFolder(string path) =>
+        Directory.Exists(path)
+            ? new Garden.Packet([.. Directory.GetFiles(path).Order(StringComparer.Ordinal).Select(f => new Garden.Seed(Path.GetFileName(f), 12))])
+            : null;
+
+    private static string Summary(object output) => $"{((Garden.Tally)output).Rows} rows, {((Garden.Tally)output).Large} large";
+
+    [Fact]
+    public void Run_with_an_input_hook_records_a_folder_under_its_run_id_and_prints_the_summary_before_the_recordings_line()
+    {
+        using var dir = new TempDir();
+        dir.Write("garden/pea", "");
+        dir.Write("garden/bean", "");
+        var recordings = Path.Combine(dir.Path, "recordings");
+
+        var (exit, stdout, stderr) = Host(["run", Path.Combine(dir.Path, "garden"), recordings], ListFolder, Summary);
+
+        Assert.Equal(0, exit);
+        Assert.Equal("", stderr);
+        var run = Assert.Single(Directory.GetDirectories(recordings));
+        Assert.Matches(new Regex(@"^\d{8}-\d{6}-[0-9a-f]{6}$"), Path.GetFileName(run));
+        var input = JsonNode.Parse(File.ReadAllLines(Path.Combine(run, "00-input.jsonl")).Single())!;
+        Assert.Equal(Path.GetFileName(run), (string?)input["correlationId"]);
+        Assert.Equal(["bean", "pea"], input["payload"]!["seeds"]!.AsArray().Select(s => (string)s!["name"]!));
+        Assert.Equal(["2 rows, 2 large", $"Ran 2 stages. Recorded to {run}"], Lines(stdout));
+    }
+
+    [Fact]
+    public void Run_with_an_input_hook_still_reads_a_json_argument_the_hook_declines()
+    {
+        using var dir = new TempDir();
+        var input = dir.Write("input.json", """{ "seeds": [ { "name": "pea", "count": 12 }, { "name": "bean", "count": 3 } ] }""");
+        var recordings = Path.Combine(dir.Path, "recordings");
+
+        var (exit, stdout, _) = Host(["run", input, recordings], ListFolder, Summary);
+
+        Assert.Equal(0, exit);
+        var run = Assert.Single(Directory.GetDirectories(recordings));
+        Assert.Equal("""{"rows":2,"large":1}""", JsonNode.Parse(File.ReadAllLines(Path.Combine(run, "02-count.jsonl")).Single())!["payload"]!.ToJsonString());
+        Assert.Equal(["2 rows, 1 large", $"Ran 2 stages. Recorded to {run}"], Lines(stdout));
+    }
+
+    [Fact]
+    public void Run_without_a_summary_prints_only_the_recordings_line()
+    {
+        using var dir = new TempDir();
+        var input = dir.Write("input.json", """{ "seeds": [] }""");
+        var recordings = Path.Combine(dir.Path, "recordings");
+
+        var (_, stdout, _) = Host(["run", input, recordings]);
+
+        Assert.Equal([$"Ran 2 stages. Recorded to {Assert.Single(Directory.GetDirectories(recordings))}"], Lines(stdout));
+    }
+
+    [Fact]
+    public void Run_on_a_missing_path_prints_one_line_and_exits_2()
+    {
+        using var dir = new TempDir();
+        var missing = Path.Combine(dir.Path, "offline-share");
+
+        var (exit, stdout, stderr) = Host(["run", missing, Path.Combine(dir.Path, "recordings")], ListFolder);
+
+        Assert.Equal(2, exit);
+        Assert.Equal("", stdout);
+        var line = Assert.Single(Lines(stderr));
+        Assert.StartsWith("run: ", line);
+        Assert.Contains("offline-share", line);
+        Assert.False(Directory.Exists(Path.Combine(dir.Path, "recordings")));
+    }
+
+    [Fact]
+    public void Run_on_input_that_is_not_json_prints_one_line_and_exits_2()
+    {
+        using var dir = new TempDir();
+        var input = dir.Write("input.json", "not json");
+
+        var (exit, _, stderr) = Host(["run", input, Path.Combine(dir.Path, "recordings")]);
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith("run: ", Assert.Single(Lines(stderr)));
+    }
+
+    [Fact]
+    public void Manifest_and_promote_io_failures_print_one_line_and_exit_2()
+    {
+        using var dir = new TempDir();
+
+        var manifest = Host(["manifest", Path.Combine(dir.Path, "no-such-folder", "graph.manifest.json")]);
+        var promote = Host(["promote", Path.Combine(dir.Path, "no-such-recording"), "count", "x", Path.Combine(dir.Path, "fixtures")]);
+
+        Assert.Equal(2, manifest.Exit);
+        Assert.StartsWith("manifest: ", Assert.Single(Lines(manifest.Err)));
+        Assert.Equal(2, promote.Exit);
+        Assert.StartsWith("promote: ", Assert.Single(Lines(promote.Err)));
+        Assert.DoesNotContain(" at ", manifest.Err + promote.Err);
+    }
+
+    // A repo for the garden graph: code for each stage and an example of each.
+    private static TempDir Repo()
+    {
+        var repo = new TempDir();
+        repo.Write("src/Garden.cs", "");
+        repo.Write("fixtures/sow/a/input.json", "{}");
+        repo.Write("fixtures/count/a/input.json", "{}");
+        return repo;
+    }
+
+    private static string GardenCode(Type _) => "src/Garden.cs";
+
+    private static string[] Check(TempDir repo) =>
+    [
+        "check",
+        "--manifest", Path.Combine(repo.Path, "graph.manifest.json"),
+        "--fixtures", Path.Combine(repo.Path, "fixtures"),
+        "--out", Path.Combine(repo.Path, "GRAPH.md"),
+    ];
+
+    private static string[] ManifestWithGraph(TempDir repo) =>
+    [
+        "manifest", Path.Combine(repo.Path, "graph.manifest.json"),
+        "--graph", Path.Combine(repo.Path, "GRAPH.md"),
+        "--fixtures", Path.Combine(repo.Path, "fixtures"),
+    ];
+
+    [Fact]
+    public void Manifest_with_the_graph_options_writes_the_manifest_graph_md_and_the_stage_pages_in_one_command()
+    {
+        using var repo = Repo();
+
+        var (exit, stdout, stderr) = Host(ManifestWithGraph(repo), codePath: GardenCode);
+
+        Assert.Equal(0, exit);
+        Assert.Equal("", stderr);
+        Assert.Equal(GraphManifest.Generate(Garden.Define(), GardenCode), File.ReadAllText(Path.Combine(repo.Path, "graph.manifest.json")));
+        Assert.StartsWith("# garden graph\n", File.ReadAllText(Path.Combine(repo.Path, "GRAPH.md")));
+        Assert.StartsWith("# sow\n", File.ReadAllText(Path.Combine(repo.Path, "graph", "sow.md")));
+        Assert.StartsWith("# count\n", File.ReadAllText(Path.Combine(repo.Path, "graph", "count.md")));
+        Assert.Contains("and 2 stage pages", stdout);
+        Assert.Equal(0, CliApp.Run(Check(repo), TextWriter.Null, TextWriter.Null));
+    }
+
+    [Fact]
+    public void Manifest_with_only_the_graph_option_draws_without_examples()
+    {
+        using var repo = Repo();
+        var graphMd = Path.Combine(repo.Path, "GRAPH.md");
+
+        var (exit, _, _) = Host(["manifest", Path.Combine(repo.Path, "graph.manifest.json"), "--graph", graphMd], codePath: GardenCode);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("| none |", File.ReadAllText(graphMd));
+    }
+
+    [Fact]
+    public void Manifest_refuses_fixtures_without_graph_and_a_missing_examples_folder()
+    {
+        using var repo = Repo();
+        var manifest = Path.Combine(repo.Path, "graph.manifest.json");
+
+        var withoutGraph = Host(["manifest", manifest, "--fixtures", Path.Combine(repo.Path, "fixtures")]);
+        var missing = Host(["manifest", manifest, "--graph", Path.Combine(repo.Path, "GRAPH.md"), "--fixtures", Path.Combine(repo.Path, "nope")]);
+
+        Assert.Equal(2, withoutGraph.Exit);
+        Assert.Contains("usage:", withoutGraph.Err);
+        Assert.Equal(2, missing.Exit);
+        Assert.StartsWith("manifest: ", Assert.Single(Lines(missing.Err)));
+        Assert.Contains("nope", missing.Err);
+        Assert.False(File.Exists(manifest));
+    }
+
+    private const string Regenerate = "dotnet run --project src/Garden.Host -- manifest --graph GRAPH.md --fixtures fixtures";
+
+    [Fact]
+    public void A_regenerate_command_is_recorded_in_the_manifest_and_named_by_every_page_and_check_accepts_it_untold()
+    {
+        using var repo = Repo();
+
+        var (exit, _, _) = Host(ManifestWithGraph(repo), regenerate: Regenerate, codePath: GardenCode);
+
+        Assert.Equal(0, exit);
+        var manifest = Path.Combine(repo.Path, "graph.manifest.json");
+        Assert.Equal(Regenerate, (string?)JsonNode.Parse(File.ReadAllText(manifest))!["regenerate"]);
+        var header = $"Generated from `graph.manifest.json` by `{Regenerate}`. Do not edit.";
+        Assert.Contains(header, File.ReadAllText(Path.Combine(repo.Path, "GRAPH.md")));
+        Assert.Contains(header, File.ReadAllText(Path.Combine(repo.Path, "graph", "sow.md")));
+        Assert.Equal(0, CliApp.Run(Check(repo), TextWriter.Null, TextWriter.Null));
+        GeneratedFiles.DiagramIsCurrent(manifest, Path.Combine(repo.Path, "fixtures"), Path.Combine(repo.Path, "GRAPH.md"));
+    }
+
+    [Fact]
+    public void A_page_whose_header_names_another_command_is_stale_and_the_message_names_the_recorded_one()
+    {
+        using var repo = Repo();
+        Host(ManifestWithGraph(repo), regenerate: Regenerate, codePath: GardenCode);
+        var graphMd = Path.Combine(repo.Path, "GRAPH.md");
+        File.WriteAllText(graphMd, File.ReadAllText(graphMd).Replace($"`{Regenerate}`", "`seamlineage graph`"));
+
+        var stderr = new StringWriter();
+        var exit = CliApp.Run(Check(repo), TextWriter.Null, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains($"GRAPH.md is stale. Regenerate it with: {Regenerate}", stderr.ToString());
+        var ex = Assert.Throws<CheckFailedException>(() =>
+            GeneratedFiles.DiagramIsCurrent(Path.Combine(repo.Path, "graph.manifest.json"), Path.Combine(repo.Path, "fixtures"), graphMd));
+        Assert.Contains($"is stale. Regenerate it with: {Regenerate}", ex.Message);
+    }
+
+    [Fact]
+    public void Manifest_without_a_regenerate_command_writes_no_field_and_pages_name_seamlineage_graph()
+    {
+        using var repo = Repo();
+
+        Host(ManifestWithGraph(repo), codePath: GardenCode);
+
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Path.Combine(repo.Path, "graph.manifest.json")))!["regenerate"]);
+        Assert.Contains("by `seamlineage graph`. Do not edit.", File.ReadAllText(Path.Combine(repo.Path, "GRAPH.md")));
     }
 }

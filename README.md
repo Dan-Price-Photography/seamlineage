@@ -100,16 +100,24 @@ grouped into baskets (a stage composed from generic operators) and weighed. Star
 dotnet test Seamlineage.slnx                                   # every example is a test
 
 cd samples/harvest
-dotnet run --project src/Harvest.Host -- manifest              # the product writes graph.manifest.json
-dotnet run --project ../../src/Seamlineage.Cli -- graph \
-  --manifest graph.manifest.json --fixtures fixtures --out GRAPH.md   # the shared CLI draws GRAPH.md and graph/*.md
+dotnet run --project src/Harvest.Host -- manifest \
+  --graph GRAPH.md --fixtures fixtures                         # one command: graph.manifest.json, GRAPH.md and graph/*.md
 dotnet run --project ../../src/Seamlineage.Cli -- check \
   --manifest graph.manifest.json --fixtures fixtures --out GRAPH.md   # exit 1 if stale or a link is broken
 ```
 
+The sample's whole host is one line, `InProcHost.Main(args, HarvestGraph.Define(), regenerate: "...")`
+([Program.cs](samples/harvest/src/Harvest.Host/Program.cs)). `regenerate` is the command above; it is recorded in
+the manifest, so the pages' header names it and `check` expects it. Teams whose graph is not written in .NET get the
+same pages in two steps: their own code writes `graph.manifest.json`, then
+`seamlineage graph --manifest graph.manifest.json --fixtures fixtures --out GRAPH.md` draws them (CI proves this
+path on the sample too).
+
 The product's host also records runs and promotes them to examples:
 `run <input.json>` writes `recordings/<run>/NN-<edge>.jsonl`, and `promote <recording> <stage> <case>` turns one
-stage's recorded input and output into `fixtures/<stage>/<case>/`.
+stage's recorded input and output into `fixtures/<stage>/<case>/`. A host whose input is not a JSON file (a folder,
+say) passes `readInput: path => ...` (return null to fall back to JSON) and, optionally, `summarize: output => "..."`
+for a line about the result. A missing path or unreadable file is one line on stderr and exit code 2.
 
 The CLI reads only the manifest and the examples folder, so it serves a graph written in any language. Install it as
 a .NET tool (`dotnet pack src/Seamlineage.Cli`, then `dotnet tool install`), or build one self-contained file:
@@ -124,8 +132,8 @@ even for public packages) and how a release is made.
 | `Seamlineage.Contracts` | Stage, effect, envelope, state-store contract, graph builder, composed-stage steps, wire JSON, manifest emitter. BCL only. |
 | `Seamlineage.Operators` | The generic building blocks: group-by, order-by, session, split-small-groups. |
 | `Seamlineage.Docs` | GRAPH.md and the stage pages from a manifest (Mermaid, pipeline text, example tables), and the checks on committed copies. BCL only. |
-| `Seamlineage.Testing` | Test helpers for any test framework: example runner with a JSON diff, "every stage has examples", generated files are current, assembly-reference checks. |
-| `Seamlineage.Hosting.InProc` | In-process runner, edge recorder, fixture promoter, and a host command line (`manifest`, `run`, `promote`). |
+| `Seamlineage.Testing` | Test helpers for any test framework: example runner (all cases, or one stage's) with a JSON diff, "every stage has examples", generated files are current, assembly-reference checks. |
+| `Seamlineage.Hosting.InProc` | In-process runner, edge recorder, fixture promoter, and a host command line (`manifest`, which can also draw GRAPH.md and the stage pages, `run`, `promote`). References `Seamlineage.Docs`. |
 | `Seamlineage.Cli` | The `seamlineage` command: `graph` and `check`. |
 
 ## Roadmap

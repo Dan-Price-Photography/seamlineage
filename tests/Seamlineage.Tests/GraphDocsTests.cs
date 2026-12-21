@@ -233,4 +233,66 @@ public class GraphDocsTests
         Assert.Contains(problems, p => p.Contains("Stage 'grow' has no examples", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Contains("sprout does not match any stage", StringComparison.Ordinal));
     }
+
+    private static string WithRegenerate(string command) =>
+        Manifest.Replace("\"graph\": \"demo\",", $"\"graph\": \"demo\",\n  \"regenerate\": \"{command}\",");
+
+    [Fact]
+    public void Pages_name_the_regenerate_command_the_manifest_records()
+    {
+        using var repo = Repo();
+        repo.Write("graph.manifest.json", WithRegenerate("make docs"));
+
+        var files = GraphDocs.RenderAll(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md"));
+
+        Assert.All(files.Values, page => Assert.Contains("by `make docs`. Do not edit.", page));
+    }
+
+    [Fact]
+    public void A_command_passed_in_wins_over_the_one_the_manifest_records()
+    {
+        using var repo = Repo();
+        repo.Write("graph.manifest.json", WithRegenerate("make docs"));
+
+        var page = GraphDocs.Render(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md"), "make all");
+
+        Assert.Contains("by `make all`. Do not edit.", page);
+    }
+
+    /// <summary>Readers ignore fields they do not know: apart from the header, the field changes nothing.</summary>
+    [Fact]
+    public void A_manifest_with_a_regenerate_command_renders_as_one_without_it_apart_from_the_header()
+    {
+        using var plain = Repo();
+        using var recorded = Repo();
+        recorded.Write("graph.manifest.json", WithRegenerate("make docs"));
+
+        var expected = GraphDocs.RenderAll(At(plain, "graph.manifest.json"), At(plain, "fixtures"), At(plain, "GRAPH.md"));
+        var actual = GraphDocs.RenderAll(At(recorded, "graph.manifest.json"), At(recorded, "fixtures"), At(recorded, "GRAPH.md"), "seamlineage graph");
+
+        Assert.Equal(expected.Values, actual.Values);
+    }
+
+    [Fact]
+    public void Check_names_the_recorded_command_for_a_missing_or_stale_page()
+    {
+        using var repo = Repo();
+        repo.Write("graph.manifest.json", WithRegenerate("make docs"));
+
+        var missing = GraphDocs.Check(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md"));
+        GraphDocs.Write(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md"), "seamlineage graph");
+        var stale = GraphDocs.Check(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md"));
+
+        Assert.Contains("Generate it with: make docs", Assert.Single(missing));
+        Assert.Contains(stale, p => p.EndsWith("GRAPH.md is stale. Regenerate it with: make docs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_regenerate_field_that_is_not_text_is_invalid()
+    {
+        using var repo = Repo();
+        repo.Write("graph.manifest.json", Manifest.Replace("\"graph\": \"demo\",", "\"graph\": \"demo\", \"regenerate\": 3,"));
+
+        Assert.Throws<InvalidDataException>(() => GraphDocs.Render(At(repo, "graph.manifest.json"), At(repo, "fixtures"), At(repo, "GRAPH.md")));
+    }
 }

@@ -247,4 +247,15 @@ public class GraphManifestTests
         Assert.DoesNotContain("\r", first);
         Assert.EndsWith("}\n", first);
     }
+
+    [Fact]
+    public void Records_a_regenerate_command_after_the_input_and_omits_the_field_without_one()
+    {
+        var with = JsonNode.Parse(GraphManifest.Generate(Garden.Define(), regenerate: "make docs"))!.AsObject();
+        var without = JsonNode.Parse(GraphManifest.Generate(Garden.Define()))!.AsObject();
+
+        Assert.Equal(["graph", "input", "regenerate", "stages", "types"], with.Select(p => p.Key));
+        Assert.Equal("make docs", (string?)with["regenerate"]);
+        Assert.False(without.ContainsKey("regenerate"));
+    }
 }

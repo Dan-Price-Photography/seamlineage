@@ -12,7 +12,7 @@ public class HarvestTests
     private static readonly string FixturesDir = Path.Combine(Root, "fixtures");
     private static readonly Graph Graph = HarvestGraph.Define();
 
-    private const string RegenerateManifest = "dotnet run --project src/Harvest.Host -- manifest";
+    private const string RegenerateManifest = "dotnet run --project src/Harvest.Host -- manifest --graph GRAPH.md --fixtures fixtures";
 
     public static TheoryData<string, string> Cases()
     {
@@ -56,12 +56,7 @@ public class GroupBasketsInvariantTests
     private const string Stage = "group-baskets";
     private static readonly string FixturesDir = Path.Combine(RepoPaths.FindAbove("src/Harvest/Harvest.csproj"), "fixtures");
 
-    public static TheoryData<string> Cases()
-    {
-        var data = new TheoryData<string>();
-        foreach (var c in Fixtures.Discover(FixturesDir).Where(c => c.Stage == Stage)) data.Add(c.Case);
-        return data;
-    }
+    public static TheoryData<string> Cases() => [.. Fixtures.Discover(FixturesDir, Stage).Select(c => c.Case)];
 
     [Theory]
     [MemberData(nameof(Cases))]

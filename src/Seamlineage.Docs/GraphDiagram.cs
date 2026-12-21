@@ -8,8 +8,14 @@ public sealed record DiagramOptions
     /// <summary>The manifest's file name, as the page's header names it.</summary>
     public string ManifestFileName { get; init; } = "graph.manifest.json";
 
-    /// <summary>The command that regenerates the page, as the page's header names it.</summary>
-    public string GeneratedBy { get; init; } = "seamlineage graph";
+    /// <summary>The command a page's header names when neither the options nor the manifest name one.</summary>
+    public const string DefaultGeneratedBy = "seamlineage graph";
+
+    /// <summary>
+    /// The command that regenerates the page, as the page's header names it. Null: the manifest's <c>regenerate</c>
+    /// field, or <see cref="DefaultGeneratedBy"/> when it has none.
+    /// </summary>
+    public string? GeneratedBy { get; init; }
 
     /// <summary>The examples folder (fixtures/), relative to the page.</summary>
     public string FixturesLink { get; init; } = "fixtures";
@@ -30,6 +36,9 @@ public sealed record DiagramOptions
 /// <summary>Everything a section of the page may draw on.</summary>
 public sealed record DiagramContext(ManifestView Manifest, IReadOnlyDictionary<string, int> FixtureCases, DiagramOptions Options)
 {
+    /// <summary>The command the page's header names: the options', else the manifest's, else <c>seamlineage graph</c>.</summary>
+    public string GeneratedBy => Options.GeneratedBy ?? Manifest.Regenerate ?? DiagramOptions.DefaultGeneratedBy;
+
     public string CodeLink(string code) => CodeRoot(Options.CodeRoot) + code;
 
     public string FixturesLink(string stage) => Prefix(Options.FixturesLink) + stage + "/";
