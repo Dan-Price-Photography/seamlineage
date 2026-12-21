@@ -83,7 +83,7 @@ public class StagePageTests
     {
         var page = Page("pick-trees");
 
-        Assert.Contains("## Pipeline\n\n", page);
+        Assert.Contains("## Pipeline\n\nHow the stage decides, one step per line, from its steps' phrases.", page);
         Assert.Contains("```text\ntrees\n| group by height\n| keep groups of 3 or more\n```\n", page);
         Assert.Contains("## Judgments\n\n", page);
         Assert.Contains("| `height` | How tall the tree is \\| to the metre. |\n", page);

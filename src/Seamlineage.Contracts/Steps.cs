@@ -12,12 +12,18 @@ public sealed record JudgmentInfo(string Name, string Description);
 /// parameter's value and <c>[...]</c> is a part kept only when every parameter in it is given, e.g.
 /// <c>"order each group by {by}"</c> (spec/manifest.md). Null: the tools write the operator's name and parameters.
 /// </param>
+/// <param name="Phrase">
+/// This step's own phrase template, in the stage's words, replacing <paramref name="OperatorPhrase"/> for this step
+/// only (same placeholders, same rules). The manifest still records the operator, its generic phrase and every
+/// parameter, and a parameter the template does not show is still appended. Null: the step reads as its operator.
+/// </param>
 public sealed record StepInfo(
     string Operator,
     string OperatorDescription,
     IReadOnlyList<KeyValuePair<string, string>> Parameters,
     IReadOnlyList<JudgmentInfo> Judgments,
-    string? OperatorPhrase = null);
+    string? OperatorPhrase = null,
+    string? Phrase = null);
 
 /// <summary>
 /// A stage built from generic operators rather than written as one block of code. Its steps go into the manifest, so

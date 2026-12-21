@@ -24,6 +24,19 @@ public sealed class Pipeline<TIn, TOut>
 
     public TOut Run(TIn input) => _run(input);
 
+    /// <summary>
+    /// Words the last step in the stage's own terms: <paramref name="phrase"/> is a phrase template over that step's
+    /// parameters (<c>{name}</c>, <c>[...]</c>; spec/manifest.md) that replaces its operator's phrase in the pipeline
+    /// text. What the step does, its operator and its parameters are unchanged, and a parameter the phrase does not
+    /// show is still appended to the line.
+    /// </summary>
+    public Pipeline<TIn, TOut> ReadsAs(string phrase)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(phrase);
+        if (Steps.Count == 0) throw new InvalidOperationException("ReadsAs words the last step; the pipeline has no steps yet.");
+        return new Pipeline<TIn, TOut>(_run, [.. Steps.Take(Steps.Count - 1), Steps[^1] with { Phrase = phrase }], Items);
+    }
+
     internal Pipeline<TIn, TNext> Then<TNext>(StepInfo step, Func<TOut, TNext> next)
     {
         var run = _run;

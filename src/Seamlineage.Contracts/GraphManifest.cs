@@ -74,11 +74,13 @@ public static class GraphManifest
             operators[step.Operator] = entry;
             foreach (var judgment in step.Judgments.Where(j => !judgments.ContainsKey(j.Name)))
                 judgments[judgment.Name] = judgment.Description;
-            return (JsonNode)new JsonObject
+            var described = new JsonObject
             {
                 ["operator"] = step.Operator,
                 ["parameters"] = new JsonObject(step.Parameters.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value))),
             };
+            if (step.Phrase is { } own) described["phrase"] = own; // the stage's words for this step only
+            return (JsonNode)described;
         }).ToArray());
         stage["judgments"] = judgments;
     }

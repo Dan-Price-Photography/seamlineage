@@ -64,6 +64,7 @@ Splits each ordered group into sessions: runs of items close together in time.
 | `at` | Judgment: the item's time, or none. |
 | `maxGap` | A duration, zero or more. |
 | `breakWhen` | Zero or more judgments, each asked about (the session so far, the next item). |
+| `groups` | Optional. What one session is called in the stage's words, a singular noun (e.g. `group`, `run`); `session` when not given. It only changes how the step reads in pipeline text ([manifest.md](manifest.md#operators)), never which items join. |
 
 Walking each group in order, an item **joins** the current session when all of these hold:
 
@@ -106,5 +107,9 @@ On the wire a labelled group is `{ "label": ..., "items": [ ... ] }`.
 
 A step lists its parameters as text written for a reviewer, not as the typed data of the conformance suite: judgments
 by name, `maxGap` with a unit (`"90 s"`, `"5 min"`), several `by` keys joined by `", then "`, several `breakWhen`
-judgments by `" or "` (see [manifest.md](manifest.md#stage)). Each operator's `phrase` is listed in the
-[C# reference](../src/Seamlineage.Operators/).
+judgments by `", "` (see [manifest.md](manifest.md#list-parameters)), and session's `groups` always (`"session"` by
+default). Each operator's `phrase` is listed in the [C# reference](../src/Seamlineage.Operators/); the C# session's is
+`start a new {groups} when: [{breakWhen}, or ]more than {maxGap} since the previous {at}`. A stage may word one step
+its own way with a step `phrase` ([manifest.md](manifest.md#step-phrase)); that changes only the pipeline text.
+
+The conformance suite does not use `groups`: it changes no output.

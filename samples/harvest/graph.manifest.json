@@ -36,7 +36,8 @@
           "parameters": {
             "at": "picked-at",
             "maxGap": "5 min",
-            "breakWhen": "variety-changes"
+            "breakWhen": "variety-changes",
+            "groups": "run"
           }
         },
         {
@@ -45,7 +46,8 @@
             "minimum": "3",
             "keptAs": "basket",
             "splitAs": "loose"
-          }
+          },
+          "phrase": "runs of {minimum} or more picks are a {keptAs}; the rest are {splitAs} picks"
         }
       ],
       "judgments": {
@@ -111,7 +113,7 @@
     },
     "session": {
       "description": "Splits each ordered group into sessions: an item joins the current session when its time is at most maxGap after the time of the previous item and no breakWhen judgment holds; otherwise it starts a new one. An item with no time is a session of its own.",
-      "phrase": "start a new session when: more than {maxGap} since the previous {at}[, or {breakWhen}]"
+      "phrase": "start a new {groups} when: [{breakWhen}, or ]more than {maxGap} since the previous {at}"
     },
     "split-small-groups": {
       "description": "Keeps each group of at least minimum items whole, labelled keptAs; splits each smaller group into groups of one item, each labelled splitAs. Groups stay in order, and the items of a split group stay in its place.",

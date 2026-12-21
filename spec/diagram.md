@@ -85,15 +85,35 @@ A composed stage's steps in plain words, one line per step, rendered from the ma
 accepted picks
 | group by row
 | order each group by picked-at, then id
-| start a new session when: more than 5 min since the previous picked-at, or variety-changes
-| keep groups of 3 or more whole as basket; split the rest into groups of one, each loose
+| start a new run when: variety-changes, or more than 5 min since the previous picked-at
+| runs of 3 or more picks are a basket; the rest are loose picks
 ```
 
 - The first line is the stage's `items`.
-- Each further line is `| ` and the step's operator's `phrase` template filled from the step's parameters, by the
-  rendering rules in [manifest.md](manifest.md#operators); an operator without a phrase reads as its name and its
-  parameters.
+- Each further line is `| ` and the step's template filled from the step's parameters, by the rendering rules in
+  [manifest.md](manifest.md#operators): the step's own `phrase` when it has one
+  ([manifest.md](manifest.md#step-phrase)), otherwise its operator's `phrase`. An operator without a phrase reads as
+  its name and its parameters.
 - Names in the text that are judgments keep their names; the Judgments section beneath gives their meanings.
+
+The text above is drawn from these steps: the session names its groups `run` and lists one `breakWhen` judgment; the
+last step has its own phrase.
+
+```json
+{ "operator": "session", "parameters": { "at": "picked-at", "maxGap": "5 min", "breakWhen": "variety-changes", "groups": "run" } },
+{
+  "operator": "split-small-groups",
+  "parameters": { "minimum": "3", "keptAs": "basket", "splitAs": "loose" },
+  "phrase": "runs of {minimum} or more picks are a {keptAs}; the rest are {splitAs} picks"
+}
+```
+
+Without them (no `groups` given, so `"groups": "session"`, and no step phrase) the same two lines read
+`start a new session when: variety-changes, or more than 5 min since the previous picked-at` and
+`keep groups of 3 or more whole as basket; split the rest into groups of one, each loose`. With three judgments
+(`"breakWhen": "variety-changes, basket-full, row-ends"`) the session line reads `start a new run when:
+variety-changes, basket-full, row-ends, or more than 5 min since the previous picked-at`. The diagram is not
+affected by a step's phrase: a step's box shows its operator and every parameter, `groups` included.
 
 A stage's code may do more after its last step (for example, shape or sort the output). That is not an operator, so
 the pipeline text cannot show it; the stage's examples do.

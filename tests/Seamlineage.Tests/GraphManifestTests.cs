@@ -161,6 +161,29 @@ public class GraphManifestTests
             JsonNode.Parse(GraphManifest.Generate(graph))!["stages"]![0]!["exampleView"]!.ToJsonString());
     }
 
+    private sealed class Reworded : IStage<Tree, Tree>, IComposedStage
+    {
+        public IReadOnlyList<StepInfo> Steps { get; } =
+        [
+            new("group-by", "Splits items into groups by key.", [new("key", "shade")], [], "group by {key}"),
+            new("partition-by-size", "Keeps big groups.", [new("minimum", "3")], [], "keep groups of {minimum} or more", Phrase: "clumps of {minimum} stay"),
+        ];
+
+        public StageResult<Tree> Run(Tree input, StageContext context) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void A_reworded_step_writes_its_phrase_after_its_parameters_and_keeps_the_operators_own()
+    {
+        var graph = Graph.Start<Leaf>("test").Then("grow", "Leaf → tree.", new Grow()).Then("clump", "Tree → tree.", new Reworded()).Build();
+        var manifest = JsonNode.Parse(GraphManifest.Generate(graph))!;
+
+        Assert.Equal(
+            """[{"operator":"group-by","parameters":{"key":"shade"}},{"operator":"partition-by-size","parameters":{"minimum":"3"},"phrase":"clumps of {minimum} stay"}]""",
+            manifest["stages"]![1]!["steps"]!.ToJsonString());
+        Assert.Equal("keep groups of {minimum} or more", (string?)manifest["operators"]!["partition-by-size"]!["phrase"]);
+    }
+
     private sealed class Trim : IStage<Tree, Tree>, IComposedStage
     {
         public IReadOnlyList<StepInfo> Steps { get; } = [new("group-by", "Splits items into groups by key.", [new("key", "shade")], [])];

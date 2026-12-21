@@ -10,7 +10,8 @@ namespace Seamlineage.Docs;
 /// | group by row
 /// | order each group by picked-at, then id
 /// </code>
-/// Each line is the operator's phrase template filled from the step's parameters; judgment names stay names.
+/// Each line is the step's own phrase template, or else its operator's, filled from the step's parameters; judgment
+/// names stay names.
 /// </summary>
 public static class PipelineText
 {
@@ -26,7 +27,9 @@ public static class PipelineText
             var parameters = (step["parameters"] as JsonObject ?? [])
                 .Select(p => KeyValuePair.Create(p.Key, (string?)p.Value ?? ""))
                 .ToList();
-            lines.Add("| " + Phrase(name, manifest.OperatorPhrase(name), parameters));
+            // A step's own phrase (the stage's words) replaces its operator's phrase for that step only.
+            var template = step["phrase"] is JsonValue own ? (string?)own : manifest.OperatorPhrase(name);
+            lines.Add("| " + Phrase(name, template, parameters));
         }
         return string.Join("\n", lines);
     }
