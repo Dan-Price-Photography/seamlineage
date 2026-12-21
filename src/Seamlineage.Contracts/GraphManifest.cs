@@ -21,7 +21,11 @@ public static class GraphManifest
         $"src/{stageType.Assembly.GetName().Name}/{stageType.Name}.cs";
 
     /// <param name="codePath">Where each stage class's source lives; defaults to <see cref="ConventionalCodePath"/>.</param>
-    public static string Generate(Graph graph, Func<Type, string>? codePath = null)
+    /// <param name="regenerate">
+    /// The command that regenerates the manifest and its pages, written as the top-level <c>regenerate</c> field (after
+    /// <c>input</c>) so the generated pages' header names it and checks accept it. Omitted when null.
+    /// </param>
+    public static string Generate(Graph graph, Func<Type, string>? codePath = null, string? regenerate = null)
     {
         codePath ??= ConventionalCodePath;
         var types = new SortedDictionary<string, JsonNode>(StringComparer.Ordinal);
@@ -54,8 +58,9 @@ public static class GraphManifest
         {
             ["graph"] = graph.Name,
             ["input"] = TypeName(graph.InputType),
-            ["stages"] = stages,
         };
+        if (regenerate is not null) manifest["regenerate"] = regenerate;
+        manifest["stages"] = stages;
         if (operators.Count > 0)
             manifest["operators"] = new JsonObject(operators.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)o.Value)));
         manifest["types"] = new JsonObject(types.Select(t => KeyValuePair.Create(t.Key, (JsonNode?)t.Value)));

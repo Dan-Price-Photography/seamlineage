@@ -179,5 +179,6 @@ public class CliTests
         Assert.Equal(0, exit);
         Assert.Contains("  graph ", stdout);
         Assert.Contains("  check ", stdout);
+        Assert.Contains("the manifest's 'regenerate' field", stdout);
     }
 }

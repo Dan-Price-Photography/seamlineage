@@ -25,6 +25,9 @@ public sealed class ManifestView
 
     public string Input => (string)Root["input"]!;
 
+    /// <summary>The command that regenerates the manifest and its pages, if the manifest records one (optional <c>regenerate</c>).</summary>
+    public string? Regenerate { get; private init; }
+
     /// <summary>Stages in execution order.</summary>
     public IReadOnlyList<JsonNode> Stages { get; }
 
@@ -66,6 +69,13 @@ public sealed class ManifestView
             if (stage[field] is null)
                 throw new InvalidDataException($"A stage in the manifest has no '{field}' field (see spec/manifest.md).");
 
-        return new ManifestView(root, stages, root["types"]!.AsObject());
+        var regenerate = root["regenerate"] switch
+        {
+            null => null,
+            JsonValue value when value.TryGetValue<string>(out var text) => text,
+            _ => throw new InvalidDataException("The manifest's 'regenerate' field is not text (see spec/manifest.md)."),
+        };
+
+        return new ManifestView(root, stages, root["types"]!.AsObject()) { Regenerate = regenerate };
     }
 }

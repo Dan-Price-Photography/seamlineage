@@ -10,12 +10,28 @@ namespace Seamlineage.Testing;
 /// </summary>
 public static class GeneratedFiles
 {
+    /// <summary>
+    /// Throws unless the committed manifest is what the graph generates now. The regenerate command the committed
+    /// manifest records (its <c>regenerate</c> field) is how it was generated, not part of the graph, so it is kept.
+    /// </summary>
     /// <param name="regenerate">The command that regenerates the manifest, shown in the failure message.</param>
     public static void ManifestIsCurrent(Graph graph, string manifestPath, string regenerate, Func<Type, string>? codePath = null)
     {
         var committed = File.Exists(manifestPath) ? File.ReadAllText(manifestPath) : "(missing)";
-        if (committed.ReplaceLineEndings() != GraphManifest.Generate(graph, codePath).ReplaceLineEndings())
+        if (committed.ReplaceLineEndings() != GraphManifest.Generate(graph, codePath, RecordedRegenerate(committed)).ReplaceLineEndings())
             throw new CheckFailedException($"{manifestPath} is stale. Regenerate it with: {regenerate}");
+    }
+
+    private static string? RecordedRegenerate(string manifestJson)
+    {
+        try
+        {
+            return JsonNode.Parse(manifestJson)?["regenerate"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null; // not JSON: stale whatever it records
+        }
     }
 
     /// <summary>Throws unless every stage's <c>code</c> path in the manifest is a file, relative to the manifest.</summary>
@@ -35,8 +51,11 @@ public static class GeneratedFiles
     /// and examples, every link in them resolves, every example view fits its examples, and every stage has examples.
     /// The same rules as <c>seamlineage check</c>.
     /// </summary>
-    /// <param name="regenerate">The command that regenerates the page; it is also written in the page's header.</param>
-    public static void DiagramIsCurrent(string manifestPath, string fixturesDir, string graphMdPath, string regenerate = "seamlineage graph")
+    /// <param name="regenerate">
+    /// The command that regenerates the page; it is also written in the page's header. Null (the default): the
+    /// command the manifest records in its <c>regenerate</c> field, or <c>seamlineage graph</c> when it has none.
+    /// </param>
+    public static void DiagramIsCurrent(string manifestPath, string fixturesDir, string graphMdPath, string? regenerate = null)
     {
         var problems = GraphDocs.Check(manifestPath, fixturesDir, graphMdPath, regenerate);
         if (problems.Count > 0) throw new CheckFailedException(string.Join("\n", problems));

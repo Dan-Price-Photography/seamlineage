@@ -15,7 +15,7 @@ public sealed record FixtureCase(string Stage, string Case, string Directory)
 /// input.json to the stage, compare its output to expected.json. Adding a case is adding a folder, no code.
 /// </summary>
 /// <example>
-/// With xUnit:
+/// With xUnit, every case of every stage:
 /// <code>
 /// public static TheoryData&lt;string, string&gt; Cases()
 /// {
@@ -26,6 +26,10 @@ public sealed record FixtureCase(string Stage, string Case, string Directory)
 ///
 /// [Theory, MemberData(nameof(Cases))]
 /// public void Stage_output_matches_expected(string stage, string @case) =&gt; Fixtures.Verify(graph, dir, stage, @case);
+/// </code>
+/// and the cases of one stage, e.g. for tests of what holds on every example of it:
+/// <code>
+/// public static TheoryData&lt;string&gt; GroupBasketsCases() =&gt; [.. Fixtures.Discover(dir, "group-baskets").Select(c =&gt; c.Case)];
 /// </code>
 /// </example>
 public static class Fixtures
@@ -40,6 +44,18 @@ public static class Fixtures
            from caseDir in Directory.GetDirectories(stageDir).Order(StringComparer.Ordinal)
            select new FixtureCase(Path.GetFileName(stageDir), Path.GetFileName(caseDir), caseDir),
     ];
+
+    /// <summary>The cases of one stage, <c>fixtures/&lt;stage&gt;/&lt;case&gt;/</c>, in case order (ordinal); none when the stage has no folder.</summary>
+    public static IReadOnlyList<FixtureCase> Discover(string fixturesDir, string stage)
+    {
+        var stageDir = Path.Combine(fixturesDir, stage);
+        if (!Directory.Exists(stageDir)) return [];
+        return
+        [
+            .. Directory.GetDirectories(stageDir).Order(StringComparer.Ordinal)
+                .Select(caseDir => new FixtureCase(stage, Path.GetFileName(caseDir), caseDir)),
+        ];
+    }
 
     /// <summary>Runs the stage on the case's input.json and returns its output in the wire format.</summary>
     public static string Run(Graph graph, FixtureCase fixture)

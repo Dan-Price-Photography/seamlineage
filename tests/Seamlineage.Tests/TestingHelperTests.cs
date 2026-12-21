@@ -73,6 +73,22 @@ public class FixturesTests
     }
 
     [Fact]
+    public void Discovers_only_the_cases_of_one_stage_in_case_order()
+    {
+        using var dir = new TempDir();
+        dir.Write("sow/b-case/input.json", "{}");
+        dir.Write("sow/a-case/input.json", "{}");
+        dir.Write("sow-more/c-case/input.json", "{}");
+        dir.Write("count/only/input.json", "{}");
+
+        var cases = Fixtures.Discover(dir.Path, "sow");
+
+        Assert.Equal(["sow/a-case", "sow/b-case"], cases.Select(c => c.ToString()));
+        Assert.Equal(Path.Combine(dir.Path, "sow", "a-case"), cases[0].Directory);
+        Assert.Empty(Fixtures.Discover(dir.Path, "prune"));
+    }
+
+    [Fact]
     public void A_case_passes_when_the_output_is_json_equal_to_expected()
     {
         using var dir = FixturesFor("sow", "sizes", Input, """{"rows":[{"size":"large","name":"pea"},{"name":"bean","size":"small"}]}""");
@@ -132,6 +148,18 @@ public class GeneratedFilesTests
         File.WriteAllText(path, "{}");
         var ex = Assert.Throws<CheckFailedException>(() => GeneratedFiles.ManifestIsCurrent(Garden.Define(), path, "make manifest"));
         Assert.Contains("is stale. Regenerate it with: make manifest", ex.Message);
+    }
+
+    [Fact]
+    public void A_manifest_that_records_its_regenerate_command_is_current()
+    {
+        using var dir = new TempDir();
+        var path = dir.Write("graph.manifest.json", GraphManifest.Generate(Garden.Define(), regenerate: "make docs"));
+
+        GeneratedFiles.ManifestIsCurrent(Garden.Define(), path, "make manifest");
+
+        File.WriteAllText(path, GraphManifest.Generate(Garden.Define(), regenerate: "make docs").Replace("\"sow\"", "\"sown\""));
+        Assert.Throws<CheckFailedException>(() => GeneratedFiles.ManifestIsCurrent(Garden.Define(), path, "make manifest"));
     }
 
     [Fact]

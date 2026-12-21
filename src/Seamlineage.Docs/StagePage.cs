@@ -41,7 +41,7 @@ public static class StagePage
         var name = (string)stage["name"]!;
         var code = (string)stage["code"]!;
         md.Append($"# {name}\n\n");
-        md.Append($"Generated from `{context.Options.ManifestFileName}` by `{context.Options.GeneratedBy}`. Do not edit. ");
+        md.Append($"Generated from `{context.Options.ManifestFileName}` by `{context.GeneratedBy}`. Do not edit. ");
         md.Append($"Part of the [{context.Manifest.Graph} graph]({context.Options.GraphLink}).\n\n");
         md.Append($"{(string)stage["description"]!}\n\n");
 

@@ -10,7 +10,7 @@ public sealed class HeaderSection : IDiagramSection
     public void Write(DiagramContext context, StringBuilder md)
     {
         md.Append($"# {context.Manifest.Graph} graph\n\n");
-        md.Append($"Generated from `{context.Options.ManifestFileName}` by `{context.Options.GeneratedBy}`. Do not edit.\n\n");
+        md.Append($"Generated from `{context.Options.ManifestFileName}` by `{context.GeneratedBy}`. Do not edit.\n\n");
         md.Append("Boxes are the data passed between stages; arrows are stages.\n\n");
         md.Append("How to read the raw diagram text: a few lines only control the drawing and say nothing about the product. ");
         md.Append("`flowchart LR` draws left to right; `subgraph … end` draws a box around a stage's steps; ");

@@ -17,8 +17,11 @@ public static partial class GraphDocs
                 : 0);
 
     /// <summary>Renders the page that belongs at <paramref name="outPath"/>, with links relative to it.</summary>
-    /// <param name="generatedBy">The regenerate command the page's header names.</param>
-    public static string Render(string manifestPath, string? fixturesDir, string outPath, string generatedBy = "seamlineage graph")
+    /// <param name="generatedBy">
+    /// The regenerate command the page's header names; null for the manifest's <c>regenerate</c> field, or
+    /// <c>seamlineage graph</c> when it has none.
+    /// </param>
+    public static string Render(string manifestPath, string? fixturesDir, string outPath, string? generatedBy = null)
     {
         var json = File.ReadAllText(manifestPath);
         var manifest = ManifestView.Parse(json);
@@ -46,7 +49,7 @@ public static partial class GraphDocs
     /// </summary>
     /// <param name="problems">Collects each example case a stage's example view does not fit.</param>
     public static IReadOnlyDictionary<string, string> RenderAll(
-        string manifestPath, string? fixturesDir, string outPath, string generatedBy = "seamlineage graph", ICollection<string>? problems = null)
+        string manifestPath, string? fixturesDir, string outPath, string? generatedBy = null, ICollection<string>? problems = null)
     {
         var json = File.ReadAllText(manifestPath);
         var manifest = ManifestView.Parse(json);
@@ -72,7 +75,7 @@ public static partial class GraphDocs
 
     /// <summary>Writes GRAPH.md and the stage pages, and deletes pages in <c>graph/</c> of stages that no longer exist.</summary>
     /// <returns>The number of stage pages written.</returns>
-    public static int Write(string manifestPath, string? fixturesDir, string outPath, string generatedBy = "seamlineage graph")
+    public static int Write(string manifestPath, string? fixturesDir, string outPath, string? generatedBy = null)
     {
         var files = RenderAll(manifestPath, fixturesDir, outPath, generatedBy);
         foreach (var stray in StrayPages(outPath, files.Keys)) File.Delete(stray);
@@ -99,9 +102,10 @@ public static partial class GraphDocs
     }
 
     /// <summary>Everything wrong with a committed GRAPH.md, its stage pages and the examples folder; empty when all is well.</summary>
-    public static IReadOnlyList<string> Check(string manifestPath, string? fixturesDir, string outPath, string generatedBy = "seamlineage graph")
+    public static IReadOnlyList<string> Check(string manifestPath, string? fixturesDir, string outPath, string? generatedBy = null)
     {
         var problems = new List<string>();
+        generatedBy ??= ManifestView.Parse(File.ReadAllText(manifestPath)).Regenerate ?? DiagramOptions.DefaultGeneratedBy;
         if (!File.Exists(outPath))
         {
             problems.Add($"{outPath} does not exist. Generate it with: {generatedBy}");

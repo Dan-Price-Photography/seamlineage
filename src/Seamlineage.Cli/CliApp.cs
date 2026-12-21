@@ -119,6 +119,9 @@ public static class CliApp
             "  --fixtures  the examples folder, fixtures/<stage>/<case>/ (optional; without it no examples are linked)",
             "  --out       the page to write or check (default GRAPH.md); stage pages go in graph/ beside it, and links are relative to each page",
             "",
+            "Each page's header names the command that regenerates it: the manifest's 'regenerate' field, or 'seamlineage graph'",
+            "when it has none. check expects the same header.",
+            "",
         ]);
         return string.Join("\n", lines);
     }
