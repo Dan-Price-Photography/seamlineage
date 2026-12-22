@@ -13,7 +13,8 @@ namespace Seamlineage.Hosting.InProc;
 /// <item><c>run &lt;input&gt; [recordingsRoot]</c> runs the graph on an input and records every edge.</item>
 /// <item><c>promote &lt;recordingDir&gt; &lt;stage&gt; &lt;case&gt; [fixturesRoot]</c> turns a recorded stage into an example.</item>
 /// </list>
-/// An I/O failure (a missing path, a file that is not JSON, a folder that cannot be written) is one line on stderr,
+/// An I/O failure (a missing path, a file that is not JSON, a folder that cannot be written), or a <c>promote</c> of a
+/// stage the recording does not have (a misspelt name, or <c>input</c>), is one line on stderr,
 /// <c>&lt;command&gt;: &lt;message&gt;</c>, and exit code 2.
 /// </summary>
 public static class InProcHost

@@ -142,8 +142,11 @@ public class FixturePromoterTests
         using var fixtures = new TempDir();
         new InProcRunner(new EdgeRecorder(recordings.Path)).Run(Garden.Define(), Garden.Sample, "run-1");
 
-        Assert.Throws<ArgumentException>(() => FixturePromoter.Promote(recordings.Path, "prune", "x", fixtures.Path));
-        Assert.Throws<ArgumentException>(() => FixturePromoter.Promote(recordings.Path, "input", "x", fixtures.Path));
+        var prune = Assert.Throws<InvalidDataException>(() => FixturePromoter.Promote(recordings.Path, "prune", "x", fixtures.Path));
+        Assert.Throws<InvalidDataException>(() => FixturePromoter.Promote(recordings.Path, "input", "x", fixtures.Path));
+
+        Assert.Equal($"No recorded output for stage 'prune' in {recordings.Path}. It recorded: sow, count.", prune.Message);
+        Assert.Empty(Directory.GetFileSystemEntries(fixtures.Path));
     }
 }
 
@@ -290,6 +293,28 @@ public class InProcHostTests
         Assert.Equal(2, promote.Exit);
         Assert.StartsWith("promote: ", Assert.Single(Lines(promote.Err)));
         Assert.DoesNotContain(" at ", manifest.Err + promote.Err);
+    }
+
+    [Theory]
+    [InlineData("prune")]
+    [InlineData("input")]
+    public void Promote_of_a_stage_the_recording_does_not_have_prints_one_line_and_exits_2(string stage)
+    {
+        using var dir = new TempDir();
+        var recordings = Path.Combine(dir.Path, "run-1");
+        var fixtures = Path.Combine(dir.Path, "fixtures");
+        new InProcRunner(new EdgeRecorder(recordings)).Run(Garden.Define(), Garden.Sample, "run-1");
+
+        var (exit, _, stderr) = Host(["promote", recordings, stage, "x", fixtures]);
+
+        Assert.Equal(2, exit);
+        var line = Assert.Single(Lines(stderr));
+        Assert.StartsWith("promote: ", line);
+        Assert.Contains($"'{stage}'", line);
+        Assert.Contains("It recorded: sow, count.", line);
+        Assert.DoesNotContain(" at ", stderr);
+        Assert.DoesNotContain("(Parameter", stderr);
+        Assert.False(Directory.Exists(fixtures));
     }
 
     // A repo for the garden graph: code for each stage and an example of each.
