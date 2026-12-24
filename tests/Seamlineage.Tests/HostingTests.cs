@@ -148,6 +148,23 @@ public class FixturePromoterTests
         Assert.Equal($"No recorded output for stage 'prune' in {recordings.Path}. It recorded: sow, count.", prune.Message);
         Assert.Empty(Directory.GetFileSystemEntries(fixtures.Path));
     }
+
+    [Theory]
+    [MemberData(nameof(MalformedRecording.Shapes), MemberType = typeof(MalformedRecording))]
+    public void Refuses_a_folder_that_is_not_a_clean_recording_naming_the_file_and_writing_nothing(string shape)
+    {
+        using var dir = new TempDir();
+        var recordings = Path.Combine(dir.Path, "run-1");
+        var fixtures = Path.Combine(dir.Path, "fixtures");
+        var faulty = MalformedRecording.Make(shape, recordings);
+
+        var error = Assert.Throws<InvalidDataException>(() => FixturePromoter.Promote(recordings, "count", "x", fixtures));
+
+        Assert.Contains(Path.Combine(recordings, faulty), error.Message);
+        Assert.DoesNotContain("\n", error.Message);
+        Assert.DoesNotContain("(Parameter", error.Message);
+        Assert.False(Directory.Exists(fixtures));
+    }
 }
 
 public class InProcHostTests
@@ -317,6 +334,27 @@ public class InProcHostTests
         Assert.False(Directory.Exists(fixtures));
     }
 
+    [Theory]
+    [MemberData(nameof(MalformedRecording.Shapes), MemberType = typeof(MalformedRecording))]
+    public void Promote_of_a_folder_that_is_not_a_clean_recording_prints_one_line_and_exits_2(string shape)
+    {
+        using var dir = new TempDir();
+        var recordings = Path.Combine(dir.Path, "run-1");
+        var fixtures = Path.Combine(dir.Path, "fixtures");
+        var faulty = MalformedRecording.Make(shape, recordings);
+
+        var (exit, stdout, stderr) = Host(["promote", recordings, "count", "x", fixtures]);
+
+        Assert.Equal(2, exit);
+        var line = Assert.Single(Lines(stderr));
+        Assert.StartsWith("promote: ", line);
+        Assert.Contains(faulty, line);
+        Assert.DoesNotContain(" at ", stderr);
+        Assert.DoesNotContain("(Parameter", stderr);
+        Assert.Equal("", stdout);
+        Assert.False(Directory.Exists(fixtures));
+    }
+
     // A repo for the garden graph: code for each stage and an example of each.
     private static TempDir Repo()
     {
@@ -436,5 +474,40 @@ public class InProcHostTests
 
         Assert.Null(JsonNode.Parse(File.ReadAllText(Path.Combine(repo.Path, "graph.manifest.json")))!["regenerate"]);
         Assert.Contains("by `seamlineage graph`. Do not edit.", File.ReadAllText(Path.Combine(repo.Path, "GRAPH.md")));
+    }
+}
+
+// A recording of the garden graph (00-input, 01-sow, 02-count) spoilt in one way, so it is not a clean recording
+// (spec/recordings.md) when promoting "count", whose input edge is 01-sow and output edge 02-count.
+internal static class MalformedRecording
+{
+    public static TheoryData<string> Shapes() =>
+    [
+        "stray short-named file", "stray file without an NN- prefix", "empty input edge", "blank output edge",
+        "last line null", "last line without payload", "last line with null payload", "last line not an object",
+        "last line not json", "last line with duplicate payload",
+    ];
+
+    // Records a clean run into dir, spoils it, and returns the name of the file at fault.
+    public static string Make(string shape, string dir)
+    {
+        new InProcRunner(new EdgeRecorder(dir)).Run(Garden.Define(), Garden.Sample, "run-1");
+        var (file, append, content) = shape switch
+        {
+            "stray short-named file" => ("a.jsonl", false, File.ReadAllText(Path.Combine(dir, "02-count.jsonl"))),
+            "stray file without an NN- prefix" => ("notes.jsonl", false, File.ReadAllText(Path.Combine(dir, "02-count.jsonl"))),
+            "empty input edge" => ("01-sow.jsonl", false, ""),
+            "blank output edge" => ("02-count.jsonl", false, "\n  \n\n"),
+            "last line null" => ("02-count.jsonl", true, "null\n"),
+            "last line without payload" => ("02-count.jsonl", true, """{"correlationId":"run-1","schemaVersion":1}""" + "\n"),
+            "last line with null payload" => ("02-count.jsonl", true, """{"correlationId":"run-1","payload":null}""" + "\n"),
+            "last line not an object" => ("01-sow.jsonl", true, "[1, 2]\n"),
+            "last line with duplicate payload" => ("02-count.jsonl", true, """{"payload":1,"payload":2}""" + "\n"),
+            "last line not json" => ("02-count.jsonl", true, "{ not json\n"),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null),
+        };
+        if (append) File.AppendAllText(Path.Combine(dir, file), content);
+        else File.WriteAllText(Path.Combine(dir, file), content);
+        return file;
     }
 }
