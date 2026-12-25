@@ -20,7 +20,8 @@ product? Where did this bug come from? Could this part run somewhere else?*
 Seamlineage describes the product as **a graph of small, pure stages**. Each stage takes data in and returns data out,
 plus a list of side effects it wants performed (described as data), and touches nothing else: no files, no network,
 no clock. All plumbing lives in **hosts**, which feed data into stages and carry out their effects. The boundary
-between the two is the **seam**.
+between the two is the **seam**; [`spec/assumptions.md`](spec/assumptions.md) says what each side may rely on, and
+how much of that is enforced today.
 
 Because every edge between stages is a named, typed shape, a host can **record** the data on every edge. That gives
 the **lineage**: any output can be traced back through every stage that produced it.
