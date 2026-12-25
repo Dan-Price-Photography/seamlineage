@@ -12,6 +12,7 @@ version recorded in each file.
 | [manifest.md](manifest.md) | `graph.manifest.json`: stages, edge types, composed steps, judgments, operators and their phrase templates, example views | Draft | Emitted by `Seamlineage.Contracts` (`GraphManifest`) |
 | [examples.md](examples.md) | `fixtures/<stage>/<case>/input.json` and `expected.json`; the wire format; example views | Draft | Run by `Seamlineage.Testing` (`Fixtures`) |
 | [recordings.md](recordings.md) | Edge recordings: one envelope per line, per edge | Draft | Written by `Seamlineage.Hosting.InProc` (`EdgeRecorder`), promoted by `FixturePromoter` |
+| [assumptions.md](assumptions.md) | Host assumptions: what a stage may assume, what every host must provide, what is not guaranteed, and which of it is enforced today | Draft | `Seamlineage.Hosting.InProc`, as far as each item's status says |
 | [diagram.md](diagram.md) | `GRAPH.md` and the stage pages `graph/<stage>.md`: Mermaid rules, pipeline text, example tables, checks | Draft | `seamlineage graph`, `seamlineage check` (`Seamlineage.Docs`) |
 | [operators.md](operators.md) + [conformance/](conformance/) | The building blocks (group-by, order-by, session, split-small-groups), each defined by examples every implementation must pass | Draft | `Seamlineage.Operators`, run against the suite by `ConformanceTests` |
 
