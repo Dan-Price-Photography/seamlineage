@@ -226,14 +226,24 @@ What must a host do when a message's `schemaVersion` is not the one the reader w
   |---|---|
   | An unknown extra field | Ignored |
   | A missing field, or one that was renamed | **Silent**: the field gets its type's default, 0 or `null`, even when it is declared non-nullable |
-  | A field whose type changed | Throws, with one exception: a number in quotes is read as the number |
+  | A field whose type changed | Often throws, for example text where a number is expected, but not always: see the known silent cases below |
   | An enum name the reader does not know | Throws |
   | A number where an enum name is expected | **Silent**: accepted, even when no enum value has that number |
+
+  Known type changes that decode **silently** (there may be others):
+
+  - A number in quotes, read by a number field, is read as the number.
+  - A field changed from one record type to another decodes as the new record. Fields the payload does not have get
+    their defaults, as in the "missing field" row, so all of the old data can be lost.
+  - A `localdatetime` field changed to `datetime` is accepted. The payload has no offset, so the offset is taken from
+    the reading machine's time zone, and the same payload can give different values on different machines.
 
   `SchemaDecodingTodayTests` holds these facts. They record what the code does now and are **not a compatibility
   promise**.
 - **Consequence:** An added field is safe for an older reader. The other changes are not safe by themselves: some stop
-  the reader, and the silent ones give it wrong data. A newer reader given an older payload is the "missing field" case.
+  the reader, and the silent ones can give it wrong data, or data that differs from one machine to another. A type
+  change can do either, so the absence of an error does not show that a payload was read correctly. A
+  newer reader given an older payload is the "missing field" case.
 - **Kafka:** The version travels in the `schemaVersion` header. Records stay in a topic after they are read, for as long
   as the topic's retention says ([introduction](https://kafka.apache.org/intro/)), so a new reader can meet old versions.
 - **Event Hubs:** The same. Retention is at most 7 days in the standard tier and 90 days in premium and dedicated

@@ -155,12 +155,29 @@ public class SchemaDecodingTodayTests
     [InlineData("""{ "name": "pea", "count": "a dozen", "size": "large" }""")]
     [InlineData("""{ "name": "pea", "count": [12], "size": "large" }""")]
     [InlineData("""{ "name": "pea", "count": 12, "size": "huge" }""")]
-    public void Today_a_changed_type_or_an_unknown_enum_name_throws(string json) =>
+    public void Today_some_changed_types_and_an_unknown_enum_name_throw(string json) =>
         Assert.Throws<JsonException>(() => Read(json));
 
     [Fact]
     public void Today_a_number_in_quotes_and_an_undefined_enum_number_decode_without_an_error() =>
         Assert.Equal(new Row("pea", 12, (Garden.Size)99), Read("""{ "name": "pea", "count": "12", "size": 99 }"""));
+
+    private sealed record Tray(int Cells);
+
+    private sealed record Holder(Tray Item);
+
+    [Fact]
+    public void Today_a_field_changed_to_another_record_type_decodes_silently_to_that_records_defaults() =>
+        Assert.Equal(new Holder(new Tray(0)), JsonSerializer.Deserialize<Holder>("""{ "item": { "name": "pea" } }""", WireJson.Options));
+
+    private sealed record Sown(DateTimeOffset At);
+
+    // The offset comes from the reading machine's time zone, so only the wall-clock time is the same everywhere.
+    [Fact]
+    public void Today_a_date_time_without_an_offset_is_accepted_where_an_offset_is_expected() =>
+        Assert.Equal(
+            new DateTime(2026, 7, 1, 9, 0, 0),
+            JsonSerializer.Deserialize<Sown>("""{ "at": "2026-07-01T09:00:00" }""", WireJson.Options)!.At.DateTime);
 }
 
 /// <summary>
