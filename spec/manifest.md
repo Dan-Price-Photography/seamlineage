@@ -32,6 +32,13 @@ Fields are written in that order; an optional field is left out, never written a
 they do not know, so a manifest with `regenerate` reads in 0.1.0 tools exactly as one without it (their pages then
 name `seamlineage graph`).
 
+### Reading
+
+Readers refuse a manifest in which a field they read has the wrong kind of value (a number where text belongs, text
+where a list belongs), holds text or a field name with a broken Unicode escape (a lone surrogate such as `\ud800`), or
+is written twice in one object. `null` counts as missing: an optional field may be either, a required one neither, and
+a stage, a step, a parameter, a judgment or a type is never `null`.
+
 ## Stage
 
 ```json

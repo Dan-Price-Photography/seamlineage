@@ -201,6 +201,66 @@ public class CliTests
         Assert.Equal(before, Files());
     }
 
+    public static TheoryData<string, string, string, string> InvalidFields()
+    {
+        var data = new TheoryData<string, string, string, string>();
+        foreach (var command in new[] { "graph", "check" })
+        {
+            foreach (var value in new[] { "5", "true", "{}", "[]", "null", "\"\\ud800\"" })
+            {
+                data.Add(command, "\"name\": \"sow\"", $"\"name\": {value}", "name'");
+                data.Add(command, "\"output\": \"Bed\"", $"\"output\": {value}", "'output'");
+            }
+            data.Add(command, "\"output\": \"Bed\"", "\"output\": \"Bed\", \"output\": \"Bed\"", "'output'");
+            data.Add(command, "\"output\": \"Bed\"", "\"output\": \"Bed\", \"steps\": 5", "'steps'");
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidFields))]
+    public void A_manifest_with_an_invalid_field_is_one_line_exit_2_and_nothing_written_changed_or_deleted(
+        string command, string valid, string invalid, string named)
+    {
+        using var repo = Repo();
+        Run(Args(repo, "graph"));
+        repo.Write("graph/sprout.md", "# a page graph would delete\n");
+        repo.Write("GRAPH.md", "a page graph would change\n");
+        File.Delete(Path.Combine(repo.Path, "graph", "count.md"));
+        var manifest = GraphManifest.Generate(Garden.Define());
+        var at = manifest.IndexOf(valid, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"the garden manifest has no {valid}");
+        repo.Write("graph.manifest.json", manifest[..at] + invalid + manifest[(at + valid.Length)..]);
+        string[] Files() =>
+        [
+            .. Directory.GetFiles(repo.Path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(f => $"{f}: {File.ReadAllText(f)}"),
+        ];
+        var before = Files();
+
+        var (exit, stdout, stderr) = Run(Args(repo, command));
+
+        Assert.Equal(2, exit);
+        Assert.Equal("", stdout);
+        var line = Assert.Single(stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.StartsWith($"seamlineage {command}: ", line);
+        Assert.Contains(named, line);
+        Assert.Equal(before, Files());
+    }
+
+    [Theory]
+    [InlineData("graph")]
+    [InlineData("check")]
+    public void A_manifest_that_is_not_an_object_is_one_line_and_exit_2(string command)
+    {
+        using var repo = Repo();
+        repo.Write("graph.manifest.json", "[]");
+
+        var (exit, _, stderr) = Run(Args(repo, command));
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith($"seamlineage {command}: The manifest is not an object", Assert.Single(stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries)));
+    }
+
     [Fact]
     public void Help_lists_the_commands()
     {

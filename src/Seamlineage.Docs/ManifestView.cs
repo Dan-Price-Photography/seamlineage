@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Seamlineage.Docs;
@@ -57,32 +58,21 @@ public sealed class ManifestView
     public IReadOnlyList<string> EdgeTypes { get; }
 
     /// <exception cref="InvalidDataException">
-    /// The manifest is empty or lacks a required field, two of its stages share a name, or a stage is named <c>input</c>
-    /// (names are compared ignoring case).
+    /// The manifest is empty, a field the tools read is missing though required, repeated or of the wrong kind
+    /// (spec/manifest.md, Reading), two of its stages share a name, or a stage is named <c>input</c> (names are compared
+    /// ignoring case).
     /// </exception>
+    /// <exception cref="JsonException">The text is not JSON.</exception>
     public static ManifestView Parse(string manifestJson)
     {
         var root = JsonNode.Parse(manifestJson) ?? throw new InvalidDataException("The manifest is empty.");
-        foreach (var field in new[] { "graph", "input", "stages", "types" })
-            if (root[field] is null)
-                throw new InvalidDataException($"The manifest has no '{field}' field (see spec/manifest.md).");
+        using (var document = JsonDocument.Parse(manifestJson))
+            ManifestFields.Check(document.RootElement);
 
+        // Everything read from here on, by any caller, has the kind it is read as.
         var stages = root["stages"]!.AsArray().Select(s => s!).ToList();
-        foreach (var stage in stages)
-        foreach (var field in new[] { "name", "description", "input", "output", "code" })
-            if (stage[field] is null)
-                throw new InvalidDataException($"A stage in the manifest has no '{field}' field (see spec/manifest.md).");
-
         CheckStageNames((string)root["graph"]!, [.. stages.Select(s => (string)s["name"]!)]);
-
-        var regenerate = root["regenerate"] switch
-        {
-            null => null,
-            JsonValue value when value.TryGetValue<string>(out var text) => text,
-            _ => throw new InvalidDataException("The manifest's 'regenerate' field is not text (see spec/manifest.md)."),
-        };
-
-        return new ManifestView(root, stages, root["types"]!.AsObject()) { Regenerate = regenerate };
+        return new ManifestView(root, stages, root["types"]!.AsObject()) { Regenerate = (string?)root["regenerate"] };
     }
 
     // The rule a .NET Graph also holds (spec/manifest.md), restated here because this package reads manifests from any
@@ -90,8 +80,8 @@ public sealed class ManifestView
     private static void CheckStageNames(string graph, IReadOnlyList<string> names)
     {
         if (names.FirstOrDefault(n => n.Equals("input", StringComparison.OrdinalIgnoreCase)) is { } reserved)
-            throw new InvalidDataException($"The manifest of graph '{graph}' has a stage named '{reserved}'. In any letter case, that name is reserved for the graph's input edge (see spec/manifest.md).");
+            throw new InvalidDataException(ManifestFields.OneLine($"The manifest of graph '{graph}' has a stage named '{reserved}'. In any letter case, that name is reserved for the graph's input edge (see spec/manifest.md)."));
         if (names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
-            throw new InvalidDataException($"The manifest of graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(n => $"'{n}'"))} (see spec/manifest.md).");
+            throw new InvalidDataException(ManifestFields.OneLine($"The manifest of graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(n => $"'{n}'"))} (see spec/manifest.md)."));
     }
 }
