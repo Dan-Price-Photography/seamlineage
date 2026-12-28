@@ -15,8 +15,9 @@ namespace Seamlineage.Hosting.InProc;
 /// </list>
 /// An I/O failure (a missing path, a file that is not JSON, a folder that cannot be written), a <c>promote</c> of a
 /// stage the recording does not have (a misspelt name, or <c>input</c>), or a <c>promote</c> from a folder that is not a
-/// clean recording (a stray <c>.jsonl</c> not named <c>NN-&lt;edge&gt;.jsonl</c>, an empty edge file, or a last line
-/// that is not an envelope with a payload; the message names the file) is one line on stderr,
+/// clean recording (a stray <c>.jsonl</c> not named <c>NN-&lt;edge&gt;.jsonl</c>, an edge name or
+/// number that repeats, a missing edge number, an empty edge file, or a last line that is not an envelope with a
+/// payload; the message names the file or files) is one line on stderr,
 /// <c>&lt;command&gt;: &lt;message&gt;</c>, and exit code 2.
 /// </summary>
 public static class InProcHost

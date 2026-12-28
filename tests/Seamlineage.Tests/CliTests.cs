@@ -171,6 +171,36 @@ public class CliTests
         Assert.Contains("no 'input' field", invalid.Err);
     }
 
+    [Theory]
+    [InlineData("graph", "sow", "'sow'", "'sow'")]
+    [InlineData("graph", "Sow", "'sow'", "'Sow'")]
+    [InlineData("graph", "input", "'input'", "reserved for the graph's input edge")]
+    [InlineData("graph", "Input", "'Input'", "reserved for the graph's input edge")]
+    [InlineData("check", "sow", "'sow'", "'sow'")]
+    [InlineData("check", "Sow", "'sow'", "'Sow'")]
+    [InlineData("check", "input", "'input'", "reserved for the graph's input edge")]
+    [InlineData("check", "Input", "'Input'", "reserved for the graph's input edge")]
+    public void A_manifest_with_a_repeated_or_reserved_stage_name_is_one_line_exit_2_and_nothing_written(
+        string command, string secondStage, string named, string alsoNamed)
+    {
+        using var repo = Repo();
+        var manifest = GraphManifest.Generate(Garden.Define());
+        repo.Write("graph.manifest.json", manifest.Replace("\"name\": \"count\"", $"\"name\": \"{secondStage}\""));
+        string[] Files() => [.. Directory.GetFileSystemEntries(repo.Path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        var before = Files();
+
+        var (exit, stdout, stderr) = Run(Args(repo, command));
+
+        Assert.Equal(2, exit);
+        Assert.Equal("", stdout);
+        var line = Assert.Single(stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.StartsWith($"seamlineage {command}: ", line);
+        Assert.Contains("'garden'", line);
+        Assert.Contains(named, line);
+        Assert.Contains(alsoNamed, line);
+        Assert.Equal(before, Files());
+    }
+
     [Fact]
     public void Help_lists_the_commands()
     {

@@ -160,10 +160,31 @@ public class FixturePromoterTests
 
         var error = Assert.Throws<InvalidDataException>(() => FixturePromoter.Promote(recordings, "count", "x", fixtures));
 
-        Assert.Contains(Path.Combine(recordings, faulty), error.Message);
+        Assert.All(faulty, file => Assert.Contains(Path.Combine(recordings, file), error.Message));
         Assert.DoesNotContain("\n", error.Message);
         Assert.DoesNotContain("(Parameter", error.Message);
         Assert.False(Directory.Exists(fixtures));
+    }
+
+    [Fact]
+    public void Promotes_a_recorded_stage_of_a_run_that_stopped_partway()
+    {
+        using var dir = new TempDir();
+        var recordings = Path.Combine(dir.Path, "run-1");
+        var graph = Graph.Start<Garden.Packet>("garden")
+            .Then("sow", "Decides how big each row is.", new Garden.Sow())
+            .Then("fail", "Stops the run.", new Fails())
+            .Build();
+        Assert.Throws<InvalidOperationException>(() => new InProcRunner(new EdgeRecorder(recordings)).Run(graph, Garden.Sample, "run-1"));
+
+        FixturePromoter.Promote(recordings, "sow", "partway", dir.Path);
+
+        Seamlineage.Testing.Fixtures.Verify(Garden.Define(), dir.Path, "sow", "partway");
+    }
+
+    private sealed class Fails : IStage<Garden.Bed, Garden.Bed>
+    {
+        public StageResult<Garden.Bed> Run(Garden.Bed input, StageContext context) => throw new InvalidOperationException("Stopped.");
     }
 }
 
@@ -348,7 +369,7 @@ public class InProcHostTests
         Assert.Equal(2, exit);
         var line = Assert.Single(Lines(stderr));
         Assert.StartsWith("promote: ", line);
-        Assert.Contains(faulty, line);
+        Assert.All(faulty, file => Assert.Contains(file, line));
         Assert.DoesNotContain(" at ", stderr);
         Assert.DoesNotContain("(Parameter", stderr);
         Assert.Equal("", stdout);
@@ -486,12 +507,43 @@ internal static class MalformedRecording
         "stray short-named file", "stray file without an NN- prefix", "empty input edge", "blank output edge",
         "last line null", "last line without payload", "last line with null payload", "last line not an object",
         "last line not json", "last line with duplicate payload",
+        "repeated edge name", "edge names differing only in case", "stage named input", "stage named input without an input edge",
+        "repeated edge number", "missing edge number", "missing edge number after the stage", "missing edge 00",
     ];
 
-    // Records a clean run into dir, spoils it, and returns the name of the file at fault.
-    public static string Make(string shape, string dir)
+    // Records a clean run into dir, spoils it, and returns the names of the files at fault.
+    public static string[] Make(string shape, string dir)
     {
         new InProcRunner(new EdgeRecorder(dir)).Run(Garden.Define(), Garden.Sample, "run-1");
+        switch (shape)
+        {
+            case "repeated edge name":
+                Copy("02-count.jsonl", "03-count.jsonl");
+                return ["02-count.jsonl", "03-count.jsonl"];
+            case "edge names differing only in case":
+                Copy("02-count.jsonl", "03-Count.jsonl");
+                return ["02-count.jsonl", "03-Count.jsonl"];
+            case "stage named input":
+                Copy("02-count.jsonl", "03-Input.jsonl");
+                return ["00-input.jsonl", "03-Input.jsonl"];
+            case "stage named input without an input edge":
+                Copy("02-count.jsonl", "03-Input.jsonl");
+                File.Move(Path.Combine(dir, "00-input.jsonl"), Path.Combine(dir, "00-packet.jsonl"));
+                return ["03-Input.jsonl"];
+            case "repeated edge number":
+                Copy("02-count.jsonl", "02-tally.jsonl");
+                return ["02-count.jsonl", "02-tally.jsonl"];
+            case "missing edge number":
+                File.Delete(Path.Combine(dir, "01-sow.jsonl"));
+                return ["02-count.jsonl"];
+            case "missing edge number after the stage":
+                Copy("02-count.jsonl", "04-tally.jsonl");
+                return ["04-tally.jsonl"];
+            case "missing edge 00":
+                File.Delete(Path.Combine(dir, "00-input.jsonl"));
+                return ["01-sow.jsonl"];
+        }
+
         var (file, append, content) = shape switch
         {
             "stray short-named file" => ("a.jsonl", false, File.ReadAllText(Path.Combine(dir, "02-count.jsonl"))),
@@ -508,6 +560,8 @@ internal static class MalformedRecording
         };
         if (append) File.AppendAllText(Path.Combine(dir, file), content);
         else File.WriteAllText(Path.Combine(dir, file), content);
-        return file;
+        return [file];
+
+        void Copy(string from, string to) => File.Copy(Path.Combine(dir, from), Path.Combine(dir, to));
     }
 }
