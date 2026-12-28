@@ -47,7 +47,7 @@ name `seamlineage graph`).
 
 | Field | Meaning |
 |---|---|
-| `name` | kebab-case; also the folder name of the stage's examples. |
+| `name` | kebab-case; also the folder name of the stage's examples. Unique in the graph, and never `input` (see [Stage names](#stage-names)). |
 | `description` | Required. One sentence saying what the stage **decides**, written for a reviewer. |
 | `input`, `output` | Type names, defined under `types`. |
 | `schemaVersion` | Version of the stage's output shape; bumped on breaking changes. |
@@ -103,6 +103,17 @@ Fields of a stage are written in this order: `name`, `description`, `input`, `ou
 `items`, `steps`, `judgments` for a composed stage, then `exampleView` when declared. Fields of a step are written in
 this order: `operator`, `parameters`, then `phrase` when the step has its own. Parameters keep the order the
 operator gives them (for `session`: `at`, `maxGap`, `breakWhen` when given, `groups`).
+
+### Stage names
+
+Every stage of a graph has its own name, and no stage is named `input`: that is the name of the edge carrying the
+graph's input ([recordings.md](recordings.md#layout)). An edge is named after the stage that produced it, so this is
+what makes an edge's name, and its idempotency key, name one edge of a run.
+
+Names are compared **ignoring case** (ordinal): `pick` and `Pick` are the same name, and `Input` is reserved too.
+Names that differ only in case would share one examples folder and one stage page on Windows.
+
+Implementations refuse to define a graph that breaks this rule, and readers refuse a manifest that does.
 
 ### List parameters
 

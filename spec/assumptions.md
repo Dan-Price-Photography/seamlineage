@@ -120,10 +120,13 @@ same value gives JSON-equal documents, not identical bytes.
 
 Every message carries the key `<correlationId>:<edge>`, where `<edge>` is `input` or the name of the stage that
 produced it. Handling the same message again, or replaying a run with the same correlation id, gives the same key.
+Within a run a key names exactly one edge, because every stage of a graph has its own name and none is called `input`,
+ignoring case ([manifest.md](manifest.md#stage-names)).
 
-- **Status:** Enforced by `HostAssumptionsTests.A_replay_with_the_same_input_correlation_id_and_clock_records_identical_lines_and_promotes_the_same_example`, `InProcRunnerTests.Records_one_envelope_per_edge_in_graph_order`
-- **Covers:** The form of the key, and that a replay repeats it. Not covered: that a key names only one edge. That needs
-  every stage of a graph to have its own name, and none to be called `input`; nothing checks either.
+- **Status:** Enforced by `HostAssumptionsTests.A_replay_with_the_same_input_correlation_id_and_clock_records_identical_lines_and_promotes_the_same_example`, `InProcRunnerTests.Records_one_envelope_per_edge_in_graph_order`, `GraphTests.Refuses_two_stages_with_the_same_name_however_the_graph_is_made`, `GraphTests.Refuses_stage_names_that_differ_only_in_case_showing_both_spellings`, `GraphTests.Refuses_a_stage_named_input_in_any_letter_case`, `CliTests.A_manifest_with_a_repeated_or_reserved_stage_name_is_one_line_exit_2_and_nothing_written`, `FixturePromoterTests.Refuses_a_folder_that_is_not_a_clean_recording_naming_the_file_and_writing_nothing`
+- **Covers:** The form of the key, that a replay repeats it, and the stage names: a .NET `Graph` that breaks the rule
+  cannot be made, and a manifest or a recording that breaks it is refused when it is read. Not covered: that the caller
+  gives each run its own correlation id. Two runs that share one share their keys.
 - **In-process:** The key is derived from the correlation id the caller passes. The `run` command makes a **new** run id
   each time and uses it as the correlation id, so running the command again is a new run with new keys, not a retry.
 - **Kafka:** The key travels in the `idempotencyKey` header. It is not the record's key, which is the ordering key (H4).
@@ -259,8 +262,9 @@ can be traced back and any stage's input and output promoted to an example.
   covered: any other host.
 - **In-process:** Recording is not optional. Each edge is recorded as soon as its stage returns, so a failed run leaves
   the edges before the failure. Recording into a folder that already holds a recording **adds** lines to it, and promote
-  reads the last non-empty line of each file. After a replay that is the replay's line; if different runs share a
-  folder, it is the latest run's.
+  reads the last non-empty line of each file. After a replay that is the replay's line; if different runs of the
+  same graph share a folder, it is the latest run's. If the graph's stages changed in between, an edge number or name
+  usually repeats, and promote then refuses the folder ([recordings.md](recordings.md#a-clean-recording)).
 - **Kafka:** A recorder can be one more consumer group on each edge's topic, writing key, headers and value back into an
   envelope. Redelivery means it can record the same message twice (H3); the idempotency key tells the copies apart from
   new messages. The topics alone are not a lasting record, because retention removes old records (H7).

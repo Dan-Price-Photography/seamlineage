@@ -17,10 +17,39 @@ public sealed record StageNode(
     string? Items = null,
     ExampleView? ExampleView = null);
 
-/// <summary>A linear pipeline: the product's description of what happens, independent of where it runs.</summary>
+/// <summary>
+/// A linear pipeline: the product's description of what happens, independent of where it runs. However it is made, every
+/// stage has its own name and none is named <see cref="InputEdge"/>, ignoring case, so an edge's name (and with it the
+/// idempotency key) names one edge.
+/// </summary>
+/// <exception cref="ArgumentException">Two stages share a name, or a stage is named <see cref="InputEdge"/>.</exception>
 public sealed record Graph(string Name, Type InputType, IReadOnlyList<StageNode> Stages)
 {
+    /// <summary>The name of the edge that carries the graph's input. No stage may have it, in any letter case.</summary>
+    public const string InputEdge = "input";
+
+    private readonly IReadOnlyList<StageNode> _stages = Checked(Name, Stages);
+
+    /// <summary>The stages in execution order, copied from the list given, so a later change to that list changes nothing here.</summary>
+    public IReadOnlyList<StageNode> Stages
+    {
+        get => _stages;
+        init => _stages = Checked(Name, value);
+    }
+
     public static GraphBuilder<T> Start<T>(string name) => new(name, typeof(T), []);
+
+    // Names are compared ignoring case: names that differ only in case would share one examples folder on Windows.
+    private static IReadOnlyList<StageNode> Checked(string graph, IReadOnlyList<StageNode> given)
+    {
+        ArgumentNullException.ThrowIfNull(given, nameof(Stages));
+        IReadOnlyList<StageNode> stages = [.. given];
+        if (stages.FirstOrDefault(s => string.Equals(s.Name, InputEdge, StringComparison.OrdinalIgnoreCase)) is { } reserved)
+            throw new ArgumentException($"Graph '{graph}' has a stage named '{reserved.Name}'. In any letter case, that name is reserved for the graph's input edge.");
+        if (stages.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+            throw new ArgumentException($"Graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(s => $"'{s.Name}'"))}. Every stage needs its own name.");
+        return stages;
+    }
 }
 
 public sealed class GraphBuilder<TCurrent>
@@ -36,7 +65,7 @@ public sealed class GraphBuilder<TCurrent>
         _stages = stages;
     }
 
-    /// <param name="name">kebab-case; also the folder name of the stage's examples.</param>
+    /// <param name="name">kebab-case; also the folder name of the stage's examples. Unique in the graph and not <c>input</c>, ignoring case.</param>
     /// <param name="description">One sentence a reviewer reads in the manifest: what this stage decides.</param>
     public GraphBuilder<TNext> Then<TNext>(string name, string description, IStage<TCurrent, TNext> stage, int schemaVersion = 1)
         where TNext : notnull
@@ -50,5 +79,6 @@ public sealed class GraphBuilder<TCurrent>
         return new GraphBuilder<TNext>(_name, _inputType, [.. _stages, node]);
     }
 
+    /// <exception cref="ArgumentException">Two stages share a name, or a stage is named <see cref="Graph.InputEdge"/>, ignoring case.</exception>
     public Graph Build() => new(_name, _inputType, _stages);
 }

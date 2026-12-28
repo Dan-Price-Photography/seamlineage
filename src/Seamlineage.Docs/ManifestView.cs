@@ -56,6 +56,10 @@ public sealed class ManifestView
     /// <summary>The types on edges, in graph order: the graph's input, then each new stage output.</summary>
     public IReadOnlyList<string> EdgeTypes { get; }
 
+    /// <exception cref="InvalidDataException">
+    /// The manifest is empty or lacks a required field, two of its stages share a name, or a stage is named <c>input</c>
+    /// (names are compared ignoring case).
+    /// </exception>
     public static ManifestView Parse(string manifestJson)
     {
         var root = JsonNode.Parse(manifestJson) ?? throw new InvalidDataException("The manifest is empty.");
@@ -69,6 +73,8 @@ public sealed class ManifestView
             if (stage[field] is null)
                 throw new InvalidDataException($"A stage in the manifest has no '{field}' field (see spec/manifest.md).");
 
+        CheckStageNames((string)root["graph"]!, [.. stages.Select(s => (string)s["name"]!)]);
+
         var regenerate = root["regenerate"] switch
         {
             null => null,
@@ -77,5 +83,15 @@ public sealed class ManifestView
         };
 
         return new ManifestView(root, stages, root["types"]!.AsObject()) { Regenerate = regenerate };
+    }
+
+    // The rule a .NET Graph also holds (spec/manifest.md), restated here because this package reads manifests from any
+    // language and references no other package.
+    private static void CheckStageNames(string graph, IReadOnlyList<string> names)
+    {
+        if (names.FirstOrDefault(n => n.Equals("input", StringComparison.OrdinalIgnoreCase)) is { } reserved)
+            throw new InvalidDataException($"The manifest of graph '{graph}' has a stage named '{reserved}'. In any letter case, that name is reserved for the graph's input edge (see spec/manifest.md).");
+        if (names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+            throw new InvalidDataException($"The manifest of graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(n => $"'{n}'"))} (see spec/manifest.md).");
     }
 }

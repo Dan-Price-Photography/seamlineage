@@ -10,7 +10,7 @@ public sealed class InProcRunner(EdgeRecorder recorder, TimeProvider? time = nul
     public object Run(Graph graph, object input, string correlationId)
     {
         var context = new StageContext(correlationId, _time.GetUtcNow());
-        recorder.Record(0, "input", Wrap(correlationId, "input", 1, input));
+        recorder.Record(0, Graph.InputEdge, Wrap(correlationId, Graph.InputEdge, 1, input));
 
         var current = input;
         for (var i = 0; i < graph.Stages.Count; i++)
