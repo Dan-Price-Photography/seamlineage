@@ -54,7 +54,7 @@ a stage, a step, a parameter, a judgment or a type is never `null`.
 
 | Field | Meaning |
 |---|---|
-| `name` | kebab-case; also the folder name of the stage's examples. Unique in the graph, and never `input` (see [Stage names](#stage-names)). |
+| `name` | kebab-case; also the folder name of the stage's examples and the file name of its page. Unique in the graph, and never `input` (see [Stage names](#stage-names)). |
 | `description` | Required. One sentence saying what the stage **decides**, written for a reviewer. |
 | `input`, `output` | Type names, defined under `types`. |
 | `schemaVersion` | Version of the stage's output shape; bumped on breaking changes. |
@@ -120,7 +120,18 @@ what makes an edge's name, and its idempotency key, name one edge of a run.
 Names are compared **ignoring case** (ordinal): `pick` and `Pick` are the same name, and `Input` is reserved too.
 Names that differ only in case would share one examples folder and one stage page on Windows.
 
-Implementations refuse to define a graph that breaks this rule, and readers refuse a manifest that does.
+Every stage name is also **kebab-case**: one or more groups of ASCII lowercase letters (`a` to `z`) or digits (`0` to
+`9`), joined by single hyphens, and nothing else before, between or after them. As a regular expression over the whole
+name: `[a-z0-9]+(-[a-z0-9]+)*`. So `pick`, `pick-2` and `input-check` are stage names; `PickApples`, `pick_apples`,
+`pick--2`, `-pick`, the empty name and `pick` followed by a newline are not. (In many languages `$` also matches before
+a final newline, so match the whole name.)
+
+The name is used as a file and folder name: the stage's examples are in `fixtures/<name>/` and its page is
+`graph/<name>.md`. A name such as `../evil` would reach outside those folders.
+
+Implementations refuse to define a graph that breaks these rules, and readers refuse a manifest that does. A recording
+is held only to the rules that make an edge's name unique ([recordings.md](recordings.md#a-clean-recording)); its edge
+names are not checked for kebab-case.
 
 ### List parameters
 

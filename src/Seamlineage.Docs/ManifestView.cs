@@ -59,8 +59,8 @@ public sealed class ManifestView
 
     /// <exception cref="InvalidDataException">
     /// The manifest is empty, a field the tools read is missing though required, repeated or of the wrong kind
-    /// (spec/manifest.md, Reading), two of its stages share a name, or a stage is named <c>input</c> (names are compared
-    /// ignoring case).
+    /// (spec/manifest.md, Reading), two of its stages share a name or a stage is named <c>input</c> (names are compared
+    /// ignoring case), or a stage's name is not kebab-case (spec/manifest.md, Stage names).
     /// </exception>
     /// <exception cref="JsonException">The text is not JSON.</exception>
     public static ManifestView Parse(string manifestJson)
@@ -75,7 +75,7 @@ public sealed class ManifestView
         return new ManifestView(root, stages, root["types"]!.AsObject()) { Regenerate = (string?)root["regenerate"] };
     }
 
-    // The rule a .NET Graph also holds (spec/manifest.md), restated here because this package reads manifests from any
+    // The rules a .NET Graph also holds (spec/manifest.md), restated here because this package reads manifests from any
     // language and references no other package.
     private static void CheckStageNames(string graph, IReadOnlyList<string> names)
     {
@@ -83,5 +83,13 @@ public sealed class ManifestView
             throw new InvalidDataException(ManifestFields.OneLine($"The manifest of graph '{graph}' has a stage named '{reserved}'. In any letter case, that name is reserved for the graph's input edge (see spec/manifest.md)."));
         if (names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
             throw new InvalidDataException(ManifestFields.OneLine($"The manifest of graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(n => $"'{n}'"))} (see spec/manifest.md)."));
+        // The name becomes a file and folder name, so nothing may be drawn, counted or written before this holds.
+        if (names.FirstOrDefault(n => !IsKebabCase(n)) is { } invalid)
+            throw new InvalidDataException(ManifestFields.OneLine($"The manifest of graph '{graph}' has a stage named '{invalid}', which is not kebab-case: lowercase letters a-z and digits, in groups joined by single hyphens (see spec/manifest.md)."));
     }
+
+    // Groups of ASCII lowercase letters or digits joined by single hyphens. Checked character by character: a regex's $
+    // would let a trailing newline through.
+    private static bool IsKebabCase(string name) =>
+        name.Split('-').All(group => group.Length > 0 && group.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)));
 }

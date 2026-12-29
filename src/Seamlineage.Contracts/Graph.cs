@@ -20,9 +20,9 @@ public sealed record StageNode(
 /// <summary>
 /// A linear pipeline: the product's description of what happens, independent of where it runs. However it is made, every
 /// stage has its own name and none is named <see cref="InputEdge"/>, ignoring case, so an edge's name (and with it the
-/// idempotency key) names one edge.
+/// idempotency key) names one edge. Every stage's name is kebab-case, so it is safe as a file and folder name.
 /// </summary>
-/// <exception cref="ArgumentException">Two stages share a name, or a stage is named <see cref="InputEdge"/>.</exception>
+/// <exception cref="ArgumentException">Two stages share a name, a stage is named <see cref="InputEdge"/>, or a stage's name is not kebab-case.</exception>
 public sealed record Graph(string Name, Type InputType, IReadOnlyList<StageNode> Stages)
 {
     /// <summary>The name of the edge that carries the graph's input. No stage may have it, in any letter case.</summary>
@@ -48,8 +48,15 @@ public sealed record Graph(string Name, Type InputType, IReadOnlyList<StageNode>
             throw new ArgumentException($"Graph '{graph}' has a stage named '{reserved.Name}'. In any letter case, that name is reserved for the graph's input edge.");
         if (stages.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
             throw new ArgumentException($"Graph '{graph}' has stages with the same name, ignoring case: {string.Join(", ", repeated.Select(s => $"'{s.Name}'"))}. Every stage needs its own name.");
+        if (stages.FirstOrDefault(s => !IsKebabCase(s.Name)) is { } invalid)
+            throw new ArgumentException($"Graph '{graph}' has a stage named '{invalid.Name}', which is not kebab-case: lowercase letters a-z and digits, in groups joined by single hyphens.");
         return stages;
     }
+
+    // Groups of ASCII lowercase letters or digits joined by single hyphens. Checked character by character: a regex's $
+    // would let a trailing newline through.
+    private static bool IsKebabCase(string? name) =>
+        name is not null && name.Split('-').All(group => group.Length > 0 && group.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)));
 }
 
 public sealed class GraphBuilder<TCurrent>
@@ -65,7 +72,7 @@ public sealed class GraphBuilder<TCurrent>
         _stages = stages;
     }
 
-    /// <param name="name">kebab-case; also the folder name of the stage's examples. Unique in the graph and not <c>input</c>, ignoring case.</param>
+    /// <param name="name">kebab-case (lowercase letters a-z and digits, in groups joined by single hyphens); also the folder name of the stage's examples. Unique in the graph and not <c>input</c>, ignoring case.</param>
     /// <param name="description">One sentence a reviewer reads in the manifest: what this stage decides.</param>
     public GraphBuilder<TNext> Then<TNext>(string name, string description, IStage<TCurrent, TNext> stage, int schemaVersion = 1)
         where TNext : notnull
@@ -79,6 +86,6 @@ public sealed class GraphBuilder<TCurrent>
         return new GraphBuilder<TNext>(_name, _inputType, [.. _stages, node]);
     }
 
-    /// <exception cref="ArgumentException">Two stages share a name, or a stage is named <see cref="Graph.InputEdge"/>, ignoring case.</exception>
+    /// <exception cref="ArgumentException">Two stages share a name or a stage is named <see cref="Graph.InputEdge"/>, ignoring case, or a stage's name is not kebab-case.</exception>
     public Graph Build() => new(_name, _inputType, _stages);
 }

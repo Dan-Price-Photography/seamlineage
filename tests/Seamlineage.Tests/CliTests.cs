@@ -201,6 +201,72 @@ public class CliTests
         Assert.Equal(before, Files());
     }
 
+    // The garden manifest with its first stage renamed.
+    private static string Renamed(string name) => GraphManifest.Generate(Garden.Define())
+        .Replace("\"name\": \"sow\"", $"\"name\": {System.Text.Json.JsonSerializer.Serialize(name)}");
+
+    // Every folder, and every file with its content.
+    private static string[] Snapshot(TempDir repo) =>
+    [
+        .. Directory.GetFileSystemEntries(repo.Path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(f => File.Exists(f) ? $"{f}: {File.ReadAllText(f)}" : f),
+    ];
+
+    public static TheoryData<string, string> CommandsAndNames(bool accepted)
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var command in new[] { "graph", "check" })
+            foreach (var name in accepted ? StageNames.Accepted : [.. StageNames.Refused, "<repo>/evil"])
+                data.Add(command, name);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(CommandsAndNames), false)]
+    public void A_manifest_with_a_stage_name_that_is_not_kebab_case_is_one_line_exit_2_and_nothing_written_changed_or_deleted(
+        string command, string name)
+    {
+        using var repo = Repo();
+        // An absolute path no other test shares, and one the test may write to if it is not refused.
+        name = name.Replace("<repo>", repo.Path);
+        // The pages go two folders down, so what a name reaches outside graph/ is still in the snapshot.
+        Run(Args(repo, "graph", outName: "docs/GRAPH.md"));
+        repo.Write("docs/GRAPH.md", "a page graph would change\n");
+        repo.Write("docs/graph/sprout.md", "# a page graph would delete\n");
+        repo.Write("docs/evil.md", "a file beside the output folder\n");
+        repo.Write("graph.manifest.json", Renamed(name));
+        var before = Snapshot(repo);
+
+        var (exit, stdout, stderr) = Run(Args(repo, command, outName: "docs/GRAPH.md"));
+
+        Assert.Equal(before, Snapshot(repo));
+        Assert.Equal(2, exit);
+        Assert.Equal("", stdout);
+        var line = Assert.Single(stderr.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain(line, char.IsControl);
+        Assert.StartsWith($"seamlineage {command}: ", line);
+        Assert.Contains("'garden'", line);
+        Assert.Contains($"'{name.Replace("\n", "\\u000A").Replace("\r", "\\u000D").Replace("\0", "\\u0000")}'", line);
+        Assert.Contains("kebab-case", line);
+        Assert.Contains("spec/manifest.md", line);
+    }
+
+    [Theory]
+    [MemberData(nameof(CommandsAndNames), true)]
+    public void A_manifest_with_a_kebab_case_stage_name_is_drawn_and_checked(string command, string name)
+    {
+        using var repo = Repo();
+        Directory.Move(Path.Combine(repo.Path, "fixtures", "sow"), Path.Combine(repo.Path, "fixtures", name));
+        repo.Write("graph.manifest.json", Renamed(name));
+        Run(Args(repo, "graph"));
+
+        var (exit, _, stderr) = Run(Args(repo, command));
+
+        Assert.Equal("", stderr);
+        Assert.Equal(0, exit);
+        Assert.True(File.Exists(Path.Combine(repo.Path, "graph", $"{name}.md")));
+    }
+
     public static TheoryData<string, string, string, string> InvalidFields()
     {
         var data = new TheoryData<string, string, string, string>();
