@@ -101,6 +101,32 @@ public class GraphTests
         Assert.Contains("reserved for the graph's input edge", error.Message);
     }
 
+    public static TheoryData<string, string> WaysAndNames(bool accepted)
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var way in new[] { "builder", "constructor", "with" })
+            foreach (var name in accepted ? StageNames.Accepted : StageNames.Refused)
+                data.Add(way, name);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(WaysAndNames), false)]
+    public void Refuses_a_stage_name_that_is_not_kebab_case_however_the_graph_is_made(string way, string name)
+    {
+        var error = Assert.Throws<ArgumentException>(() => Make(way, "weigh", name));
+
+        Assert.Contains("'orchard'", error.Message);
+        Assert.Contains($"'{name}'", error.Message);
+        Assert.Contains("kebab-case", error.Message);
+        Assert.DoesNotContain("'weigh'", error.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(WaysAndNames), true)]
+    public void Accepts_a_kebab_case_stage_name(string way, string name) =>
+        Assert.Equal(["weigh", name], Make(way, "weigh", name).Stages.Select(s => s.Name));
+
     [Theory]
     [MemberData(nameof(Ways))]
     public void Accepts_different_names_including_ones_that_contain_input(string way) =>
